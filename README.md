@@ -17,6 +17,16 @@ The watts and heart rate come from the built-in simulated rider.
 > **Early version.** Switchback has only been ridden with a simulated trainer so far. If you try it with real gear,
 > please open an issue and say what worked. [What is and isn't tested](docs/STATUS.md)
 
+## Download
+
+**[Download Switchback for Mac](https://github.com/Vishvak365/switchback/releases/latest/download/Switchback-mac.zip)**.
+You need an Apple silicon Mac (M1 or later) on macOS 14 or later.
+
+1. Unzip it and drag Switchback to your Applications folder.
+2. Open it. macOS will say it can't check the app, because it isn't notarized by Apple yet.
+3. If you're happy to trust it, go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+   You only do this once per version. If you'd rather not, build it yourself from the code below.
+
 ## Build it
 
 You need an Apple silicon Mac on macOS 14 or later, and Xcode with its Metal toolchain
