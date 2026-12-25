@@ -1,10 +1,10 @@
 # Status, 25 December 2026
 
-Version 0.1.2. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
+Version 0.1.3. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
 
 ## Checked
 
-- 137 package tests and 4 relay tests pass.
+- 139 package tests and 4 relay tests pass.
 - Leaving the Garage or a ride while the graphics chip is still drawing no longer stops the app (it did in 0.1). About 170 fast screen changes in a row ran without a fault, and memory settled each time.
 - A ride is written down every second. In the running app it came back after a hard kill, a full disk, a folder that refused the save and a second copy of the app. Rides shorter than a minute are not kept.
 - Damaged ride, settings, road and workout files: the app opens, rebuilds what it can and sets the rest aside in `Kept`.

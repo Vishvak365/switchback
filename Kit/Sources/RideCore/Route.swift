@@ -163,10 +163,15 @@ public final class Route: Identifiable, @unchecked Sendable {
         return l.reversed ? -grade(along: l.along) : grade(along: l.along)
     }
 
-    /// Signed curvature (1/m); positive turns right.
-    public func curvature(along: Double) -> Double {
+    /// Signed curvature (1/m) in the direction the road is drawn; positive turns right.
+    func curvature(along: Double) -> Double {
         let a = tangent(along: along - 6), b = tangent(along: along + 6)
-        return (a.x * b.z - a.z * b.x) / 12
+        return atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z) / 12
+    }
+    /// How sharply the road turns for someone riding it (1/m); positive turns right. Everything that leans, steers or looks into a bend asks here.
+    public func bend(ridden: Double) -> Double {
+        let l = locate(ridden)
+        return l.reversed ? -curvature(along: l.along) : curvature(along: l.along)
     }
 
     /// Where invented roads are pinned on a real map. It is open ocean, so an uploaded
