@@ -37,7 +37,9 @@ public enum TransportEvent: Sendable {
     public static var nowMs: Double { Date.now.timeIntervalSince1970 * 1000 }
 
     public func open(room: String, card: RiderCard) {
-        task?.cancel()
+        task?.cancel(); task = nil
+        // Anything but these two kinds of address stops the whole app inside URLSession.
+        guard ["ws", "wss"].contains(base.scheme?.lowercased() ?? ""), !(base.host() ?? "").isEmpty else { onEvent?(.closed(reason: "That address can't be used. It has to start with ws:// or wss://.", retry: false)); return }
         let t = Self.session.webSocketTask(with: base.appending(path: "room/\(room)")); task = t
         t.maximumMessageSize = 2 << 20; t.resume(); listen(t)
         var e = Envelope("hello"); e.v = Envelope.version; e.room = room; e.card = card; send(e)

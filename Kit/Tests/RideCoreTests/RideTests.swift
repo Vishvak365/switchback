@@ -142,14 +142,15 @@ import Foundation
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try RideStore(root: dir)
-        let j = try store.beginJournal(date: .now, title: "Ride", route: RouteLibrary.find("harbour-loop")!, workoutID: nil, profile: profile)
+        let j = store.beginJournal(date: .now, title: "Ride", route: RouteLibrary.find("harbour-loop")!, workoutID: nil, profile: profile)
         for i in 0..<120 { j.append(.init(t: Double(i), power: 180, speed: 8, distance: Double(i) * 8)) }
+        #expect(j.flush())
         // Simulate dying halfway through a write.
-        let h = try FileHandle(forWritingTo: j.url); try h.seekToEnd(); try h.write(contentsOf: Data("{\"t\":120,\"pow".utf8)); try h.close()
-        let r = store.recoverJournals(resolve: RouteLibrary.find)
-        #expect(r.count == 1); #expect(r[0].seconds == 120)
+        let h = try FileHandle(forWritingTo: j.url); try h.seekToEnd(); try h.write(contentsOf: Data("{\"t\":120,\"pow".utf8)); try h.close(); j.close(discard: false)
+        let r = store.recoverJournals(resolve: RouteLibrary.find).rides
+        try #require(r.count == 1); #expect(r[0].seconds == 120)
         #expect(store.loadAll().count == 1); #expect(try FIT.decode(Data(contentsOf: store.fitURL(r[0].id))).samples.count == 120)
-        #expect(store.recoverJournals(resolve: RouteLibrary.find).isEmpty)
+        #expect(store.recoverJournals(resolve: RouteLibrary.find).rides.isEmpty)
     }
     @Test func segmentsAreTimed() {
         let r = RouteLibrary.find("col-de-la-borne")!

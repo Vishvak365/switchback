@@ -80,7 +80,9 @@ public final class Route: Identifiable, @unchecked Sendable {
                 path: [SIMD3<Double>], geo: [GeoPoint]? = nil, segments: [Segment]? = nil, places: [Place] = []) {
         self.places = places
         self.id = id; self.name = name; self.blurb = blurb; self.biome = biome; self.seed = seed; self.isLoop = isLoop
-        let (pts, geoOut) = Self.resample(path, loop: isLoop, geo: geo)
+        // A road is always at least a straight line: nothing after this has to ask whether there is one.
+        let good = path.indices.filter { simd_length(path[$0]).isFinite }; let line = good.count == path.count ? path : good.map { path[$0] }, here = geo.flatMap { g in g.count == path.count ? good.map { g[$0] } : nil }
+        let (pts, geoOut) = line.count > 1 ? Self.resample(line, loop: isLoop, geo: here) : Self.resample([line.first ?? .zero, (line.first ?? .zero) + SIMD3(0, 0, -200)], loop: false, geo: nil)
         positions = pts
         self.geo = geoOut
         let n = pts.count
@@ -92,7 +94,7 @@ public final class Route: Identifiable, @unchecked Sendable {
             let a = isLoop ? pts[(i - 1 + n) % n] : pts[max(i - 1, 0)]
             let b = isLoop ? pts[(i + 1) % n] : pts[min(i + 1, n - 1)]
             let d = b - a
-            tan[i] = simd_normalize(d)
+            tan[i] = simd_length(d) > 1e-9 ? simd_normalize(d) : i > 0 ? tan[i - 1] : SIMD3(0, 0, -1)
             gr[i] = d.y / max(simd_length(SIMD2(d.x, d.z)), 0.01)
             let next = isLoop ? pts[(i + 1) % n] : pts[min(i + 1, n - 1)]
             up += max(0, next.y - pts[i].y)
@@ -103,11 +105,18 @@ public final class Route: Identifiable, @unchecked Sendable {
         self.segments = segments ?? Self.findSegments(id: id, grades: grades, positions: pts, loop: isLoop)
     }
 
+    /// A plain road with the ups and downs of a ride, for a ride whose own road is gone.
+    public static func trace(_ s: [RideSample], name: String) -> Route {
+        var p: [SIMD3<Double>] = []; for x in s { let d = min(x.distance, 300_000); if let l = p.last, d + l.z < 5 { continue }; p.append(SIMD3(sin(d / 900) * 300, x.elevation, -d)) }
+        return Route(id: "gone", name: name, biome: .alpine, seed: 1, isLoop: false, path: p)
+    }
+
     // MARK: Lookup
 
     /// Distance along the road for a total ridden distance: loops wrap, one-way roads
     /// turn round at each end.
     public func locate(_ ridden: Double) -> (along: Double, reversed: Bool) {
+        guard ridden.isFinite else { return (0, false) }
         if isLoop {
             let m = ridden.truncatingRemainder(dividingBy: length)
             return (m < 0 ? m + length : m, false)
@@ -122,7 +131,7 @@ public final class Route: Identifiable, @unchecked Sendable {
 
     private func index(_ along: Double) -> (Int, Int, Double) {
         let n = positions.count
-        let f = along / Self.spacing
+        let f = along.isFinite ? along / Self.spacing : 0
         let i = Int(f.rounded(.down))
         let t = f - Double(i)
         if isLoop { let a = ((i % n) + n) % n; return (a, (a + 1) % n, t) }
@@ -136,7 +145,7 @@ public final class Route: Identifiable, @unchecked Sendable {
     }
     public func tangent(along: Double) -> SIMD3<Double> {
         let (a, b, t) = index(along)
-        return simd_normalize(tangents[a] + (tangents[b] - tangents[a]) * t)
+        let d = tangents[a] + (tangents[b] - tangents[a]) * t; return simd_length(d) > 1e-9 ? simd_normalize(d) : tangents[a]
     }
     public func grade(along: Double) -> Double {
         let (a, b, t) = index(along)

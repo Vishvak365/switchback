@@ -39,10 +39,11 @@ public struct LiveMetrics: Sendable {
     private let hrZones: HeartRateZones
 
     public init(profile: RiderProfile) {
-        ftp = profile.ftp; wPrime = profile.wPrime; wBalance = profile.wPrime; hrZones = .init(profile)
+        let profile = profile.sound; ftp = profile.ftp; wPrime = profile.wPrime; wBalance = profile.wPrime; hrZones = .init(profile)
     }
 
     public mutating func add(_ s: RideSample) {
+        let s = s.sound
         let i = seconds % 30
         ringSum += s.power - ring[i]; ring[i] = s.power
         seconds += 1
@@ -95,7 +96,7 @@ public enum Analysis {
         }
         let h = v.count / 2
         let a = ratio(v[..<h]), b = ratio(v[h...])
-        return (a - b) / a * 100
+        return a > 0 && b.isFinite ? (a - b) / a * 100 : nil
     }
 
     /// FTP estimate: the best of 95 % of 20 min, 75 % of a 1 min ramp peak is handled

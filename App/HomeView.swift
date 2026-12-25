@@ -13,7 +13,7 @@ struct HomeView: View {
     private var session: (Workout, String) { picked.map { ($0, $0.summary) } ?? app.suggest(minutes: minutes, feel: feel) }
     private var plan: RidePlan { RidePlan(route: route, workout: kind == .session ? session.0 : nil, hour: app.prefs.hour ?? now, cloud: app.prefs.cloud, wet: app.prefs.wet, bunch: app.prefs.bunch) }
     /// The real time of day, kept in daylight.
-    private var now: Double { let c = Calendar.current.dateComponents([.hour, .minute], from: .now), h = Double(c.hour!) + Double(c.minute!) / 60; return h < 6.5 || h > 20.5 ? 19.6 : h }
+    private var now: Double { let c = Calendar.current.dateComponents([.hour, .minute], from: .now), h = Double(c.hour ?? 9) + Double(c.minute ?? 0) / 60; return h < 6.5 || h > 20.5 ? 19.6 : h }
     var body: some View { GeometryReader { g in let wide = g.size.width > 900
         ScrollView { VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) { RoadPicture(route: route).frame(height: max(300, min(g.size.height * 0.48, 520))); LinearGradient(colors: [.clear, Ink.slate.opacity(0.85)], startPoint: .center, endPoint: .bottom)

@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Makes build/Switchback-mac.zip, the download for a GitHub release, from the last commit.
+# Publish it as: gh release create v<version> build/Switchback-mac.zip. The app finds updates by that tag and file name.
 # It builds in a temporary folder because the compiler writes source paths into the app.
 set -e; cd "$(dirname "$0")/.."; root=$PWD; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 git clone -q . "$t/switchback"; cd "$t/switchback"

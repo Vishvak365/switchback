@@ -113,7 +113,7 @@ public enum RouteLibrary {
     /// The same road for everyone who rides on the same day.
     public static func daily(_ date: Date = .now, calendar: Calendar = .current) -> Route {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
-        let key = UInt64(c.year! * 10_000 + c.month! * 100 + c.day!)
+        let key = UInt64(max((c.year ?? 2026) * 10_000 + (c.month ?? 1) * 100 + (c.day ?? 1), 0))
         return generated(seed: key, id: "daily-\(key)", blurb: "Today's road. It's different tomorrow.")
     }
 
@@ -149,8 +149,8 @@ public enum RouteLibrary {
 /// Turns recorded or planned real-world tracks into roads.
 public enum RouteImport {
     public enum ImportError: LocalizedError {
-        case noTrack
-        public var errorDescription: String? { "That file has no track with enough points to ride." }
+        case noTrack, tooLong
+        public var errorDescription: String? { switch self { case .noTrack: "That file has no track with enough points to ride."; case .tooLong: "That track is too long. A road can be up to 300 km, inside a square of 120 km." } }
     }
 
     public static func gpx(_ data: Data, name: String, biome: Biome) throws -> Route {
@@ -164,6 +164,7 @@ public enum RouteImport {
     }
 
     public static func route(points raw: [(GeoPoint, Double?)], name: String, biome: Biome) throws -> Route {
+        let raw = raw.filter { $0.0.lat.isFinite && $0.0.lon.isFinite && abs($0.0.lat) <= 85 && abs($0.0.lon) <= 180 }.map { ($0.0, $0.1.flatMap { $0.isFinite && $0 > -600 && $0 < 9500 ? $0 : nil }) }
         guard let o = raw.first?.0 else { throw ImportError.noTrack }
         let k = GeoPoint.metresPerDegreeLon(o.lat), kLat = GeoPoint.metresPerDegreeLat(o.lat)
         var pts: [SIMD3<Double>] = [], geo: [GeoPoint] = [], lastEle = raw.compactMap(\.1).first ?? 50
@@ -174,6 +175,7 @@ public enum RouteImport {
             pts.append(p); geo.append(g)
         }
         guard pts.count > 20 else { throw ImportError.noTrack }
+        guard let a = pts.map(\.x).min(), let b = pts.map(\.x).max(), let c = pts.map(\.z).min(), let d = pts.map(\.z).max(), max(b - a, d - c) < 120_000, zip(pts, pts.dropFirst()).reduce(0, { $0 + simd_distance($1.0, $1.1) }) < 300_000 else { throw ImportError.tooLong }
         // GPS elevation is noisy; without this every bump becomes a 15 % ramp.
         let y = Route.smooth(pts.map(\.y), radius: 6, loop: false)
         let xs = Route.smooth(pts.map(\.x), radius: 1, loop: false), zs = Route.smooth(pts.map(\.z), radius: 1, loop: false)

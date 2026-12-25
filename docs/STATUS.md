@@ -1,10 +1,17 @@
 # Status, 24 December 2026
 
-Version 0.1. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
+Version 0.1.1. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
 
 ## Checked
 
-- 84 package tests and 4 relay tests pass.
+- 118 package tests and 4 relay tests pass.
+- Leaving the Garage or a ride while the graphics chip is still drawing no longer stops the app (it did in 0.1). About 170 fast screen changes in a row ran without a fault, and memory settled each time.
+- A ride is written down every second. In the running app it came back after a hard kill, a full disk, a folder that refused the save and a second copy of the app. Rides shorter than a minute are not kept.
+- Damaged ride, settings, road and workout files: the app opens, rebuilds what it can and sets the rest aside in `Kept`.
+- Random bytes into every file reader, sensor reader and network reader, and impossible sensor values for thousands of steps.
+- A group ride whose connection dropped three times stayed the same ride.
+- Updating from inside the app, against a server on the same Mac: a good update replaced the app and restarted it. A changed
+  download, a cut-off one, a folder that can't be written to and a ride under way each left the old version as it was.
 - Rider form is tested for both bodies: still hips, knee angles of a bike fit, soft elbows with hands on the bars in seven positions, feet on the pedals.
 - Fifteen postures and nine hand close-ups looked at for each rider, against photographs of cyclists.
 - Every Mac screen looked at in the running app. Finding places, crash recovery and the after-ride page work.
@@ -16,6 +23,9 @@ Version 0.1. The Mac app is complete enough to ride with. It has been ridden onl
 
 ## Not checked
 
+- An update of a copy that macOS has just let through Gatekeeper.
+- The answers to "End this ride?" and "Your ride isn't on the disk yet" by hand. The first question appears, and recording goes on behind it.
+- A real ride of several hours on screen. The longest was eight minutes; eight hours were simulated in a test.
 - Any real trainer, strap, pedals or shifter.
 - A real Strava upload, or a Garmin Connect import.
 - The phone shifter from a real phone.

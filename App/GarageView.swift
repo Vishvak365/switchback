@@ -6,10 +6,10 @@ import simd
 
 /// The bike room: you, on your bike, outdoors in real light. Drag to look around.
 @MainActor final class GarageScene: NSObject, MTKViewDelegate {
-    var kit = KitStyle(), angle = 2.35, height = 1.05, zoom = 1.0, target = SIMD3(0.0, 0.78, 0.0); private var r: Renderer?, motion = RiderMotion(seed: 3), last = 0.0, t = 0.0, a = 2.35, h = 1.05, z = 4.3, g = SIMD3(0.0, 0.78, 0.0); private let route = RouteLibrary.find("harbour-loop")!
+    var kit = KitStyle(), angle = 2.35, height = 1.05, zoom = 1.0, target = SIMD3(0.0, 0.78, 0.0); private var r: Renderer?, failed = false, motion = RiderMotion(seed: 3), last = 0.0, t = 0.0, a = 2.35, h = 1.05, z = 4.3, g = SIMD3(0.0, 0.78, 0.0); private let route = RouteLibrary.all[0]
     func mtkView(_ v: MTKView, drawableSizeWillChange s: CGSize) {}
     func draw(in v: MTKView) {
-        if r == nil, let d = v.device { r = try? Renderer(device: d, quality: .balanced); try? r?.load(route) }; guard let r, let d = v.currentDrawable, v.drawableSize.width > 8 else { return }
+        if r == nil, !failed, let d = v.device { do { let n = try Renderer(device: d, quality: .balanced); try n.load(route); r = n } catch { failed = true } }; guard let r, let d = v.currentDrawable, v.drawableSize.width > 8 else { return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : min(now - last, 0.1) * Rehearsal.rate; last = now; t += dt; angle += Rehearsal.spin * dt; motion.step(.init(intensity: 0.55, cadence: 62, speed: 0.01, grade: 0), dt: dt, bike: kit.bikeKind)
         let s = 2400.0, p = r.local(route.position(along: s)), q = route.tangent(along: s), f = simd_normalize(SIMD3(q.x, 0, q.z)), right = SIMD3(-f.z, 0, f.x), k = 1 - exp(-dt * 7); a += (angle - a) * k; h += (height - h) * k; z += (4.3 * zoom - z) * k; g += (target - g) * k
         let pose = motion.pose(id: 1, position: p, yaw: atan2(-f.x, -f.z), lift: atan(route.grade(along: s)), speed: 0, fatigue: 0, style: RiderLook(kit)), c = p + (f * cos(a) + right * sin(a)) * z + [0, h, 0], look = p + f * g.x + [0, g.y, 0]

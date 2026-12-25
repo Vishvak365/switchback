@@ -44,7 +44,7 @@ public actor StravaClient {
     /// - Parameter store: called with every new set of tokens. Save them in the Keychain:
     ///   Strava replaces the refresh token, and the old one stops working.
     public init(app: StravaApp, tokens: StravaTokens?, store: @escaping @Sendable (StravaTokens?) -> Void,
-                fetch: @escaping Fetch = { let (d, r) = try await URLSession.shared.data(for: $0); return (d, r as! HTTPURLResponse) },
+                fetch: @escaping Fetch = { let (d, r) = try await URLSession.shared.data(for: $0); guard let h = r as? HTTPURLResponse else { throw URLError(.badServerResponse) }; return (d, h) },
                 sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) {
         self.app = app; self.tokens = tokens; self.store = store; self.fetch = fetch; self.sleep = sleep
     }
@@ -53,10 +53,10 @@ public actor StravaClient {
     // MARK: Connecting
 
     public nonisolated func signInURL(redirect: URL, state: String) -> URL {
-        var c = URLComponents(url: app.base.appending(path: "oauth/authorize"), resolvingAgainstBaseURL: false)!
+        let page = app.base.appending(path: "oauth/authorize"); guard var c = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return page }
         c.queryItems = [.init(name: "client_id", value: app.clientID), .init(name: "redirect_uri", value: redirect.absoluteString), .init(name: "response_type", value: "code"),
                         .init(name: "approval_prompt", value: "auto"), .init(name: "scope", value: "activity:write"), .init(name: "state", value: state)]
-        return c.url!
+        return c.url ?? page
     }
     /// - Parameter state: the value given to `signInURL`. A reply without it is not ours.
     public func finishSignIn(_ callback: URL, state: String) async throws {

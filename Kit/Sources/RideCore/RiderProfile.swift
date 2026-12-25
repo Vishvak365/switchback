@@ -19,6 +19,16 @@ public struct RiderProfile: Codable, Equatable, Sendable {
     public var bikeMatters = true
 
     public init() {}
+    /// A field that is missing or damaged keeps its plain value; the others are read.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self), p = RiderProfile(); name = c.value(.name, or: p.name); weightKg = c.value(.weightKg, or: p.weightKg); heightCm = c.value(.heightCm, or: p.heightCm); bikeKg = c.value(.bikeKg, or: p.bikeKg); ftp = c.value(.ftp, or: p.ftp); wPrime = c.value(.wPrime, or: p.wPrime)
+        maxHR = c.value(.maxHR, or: p.maxHR); restHR = c.value(.restHR, or: p.restHR); units = c.value(.units, or: p.units); kit = c.value(.kit, or: p.kit); bikeMatters = c.value(.bikeMatters, or: true); self = sound
+    }
+    /// The same rider with every number inside what a person can be, so that nothing worked out from them can go wrong.
+    public var sound: RiderProfile {
+        var p = self; let q = RiderProfile(); p.name = String(name.prefix(60)); p.weightKg = weightKg.held(25...250, or: q.weightKg); p.heightCm = heightCm.held(90...250, or: q.heightCm); p.bikeKg = bikeKg.held(3...40, or: q.bikeKg); p.ftp = ftp.held(30...700, or: q.ftp); p.wPrime = wPrime.held(1000...80_000, or: q.wPrime)
+        p.restHR = restHR.held(25...120, or: q.restHR); p.maxHR = maxHR.held((p.restHR + 20)...240, or: q.maxHR); return p
+    }
 
     public var wattsPerKg: Double { ftp / max(weightKg, 1) }
 }

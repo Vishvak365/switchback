@@ -97,3 +97,17 @@ func card(_ n: String) -> RiderCard { var p = RiderProfile(); p.name = n; return
         a.leave(); try await run(2) { b.roster.isEmpty }; #expect(b.roster.isEmpty); b.leave()
     }
 }
+
+/// Whatever arrives from the other side, the ride here goes on.
+@Suite @MainActor struct StrangerTests {
+    @Test func anythingFromTheRoom() {
+        final class Deaf: RideTransport { var onEvent: ((TransportEvent) -> Void)?; func open(room: String, card: RiderCard) {}; func send(_ s: RiderState) { _ = s.data }; func send(plan: RoomPlan) {}; func say(_ t: String) {}; func checkClock() {}; func close() {} }
+        var g = SplitMix64(seed: 8), now = 1.79e12; let t = Deaf(), s = GroupSession(transport: t, card: card("me"), clock: { now }); s.join("ABC234"); let odd = [Double.nan, .infinity, -.infinity, 1e300, 0, -1, 5]; func o() -> Double { odd[Int(g.next() % 7)] }
+        var plan = RoomPlan(); plan.startAt = .nan; #expect(Envelope({ var e = Envelope("plan"); e.plan = plan; return e }().data)?.t == "")
+        for i in 0..<4000 { now += 40; let id = Int(g.next() % 5); switch g.next() % 8 { case 0: t.onEvent?(.joined(me: 1, others: [.init(peer: id, card: card("a")), .init(peer: id, card: card("a"))], plan: nil)); case 1: t.onEvent?(.arrived(.init(peer: id, card: card("b\(id)")))); case 2: t.onEvent?(.left(id)); case 3: t.onEvent?(.clock(sent: o(), relay: o(), received: o())); case 4: t.onEvent?(.closed(reason: "", retry: true)); case 5: t.onEvent?(.said(id, "x"))
+            default: if let x = RiderState(Data([1] + (0..<16).map { _ in UInt8(truncatingIfNeeded: g.next()) })) { t.onEvent?(.state(id, x)) } }; s.tick(i % 90 == 0 ? .nan : 0.04, me: .init(distance: o(), speed: o(), power: o(), heartRate: o(), cadence: o(), lane: o())) }
+    }
+    @Test func noiseIntoTheRelay() { var r = RelayRoom<Int>(), g = SplitMix64(seed: 2), now = 0.0; let hello = { () -> Data in var e = Envelope("hello"); e.v = 1; e.card = card("x"); return e.data }(); for i in 0..<5000 { now += 30; var b = [UInt8](hello); for _ in 0..<Int(g.next() % 4) { b[Int(g.next() % UInt64(b.count))] = UInt8(truncatingIfNeeded: g.next()) }; _ = r.text(Data(b), from: i % 9, now: now); _ = r.binary(Data(b.prefix(17)), from: i % 9, now: now); if i % 7 == 0 { _ = r.left(i % 11) } } }
+    /// URLSession stops the whole app when it is given any other kind of address.
+    @Test func onlyRealAddressesAreOpened() throws { for a in ["http://x", "file:///etc", "ws:", "hello", "wss://"] { let t = WebSocketTransport(base: try #require(URL(string: a))); var why: String?; t.onEvent = { if case .closed(let w, let again) = $0, !again { why = w } }; t.open(room: "ABC234", card: card("a")); #expect(why != nil, "\(a)") } }
+}

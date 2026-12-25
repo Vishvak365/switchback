@@ -26,8 +26,9 @@ struct RideView: View {
                     }
                 }
                 if let panel { PanelCard(ride: ride, panel: panel) { self.panel = nil }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, short ? 70 : small ? 210 : 190 * s) }
+                if let t = ride.diskTrouble { Text("This disk can't be written to (\(t)). Your ride is safe in memory for now. Make some room before you finish.").font(.label(14, .semibold)).foregroundStyle(Ink.slate).padding(.horizontal, 14).padding(.vertical, 8).background(Ink.sign).clipShape(.rect(cornerRadius: 3)).frame(maxHeight: .infinity, alignment: .top).padding(.top, 4) }
                 if ride.shown.paused || ending { PauseCard(ride: ride, ending: $ending) }
-                if let f = ride.failure { VStack(spacing: 14) { Text("The road couldn't be drawn").font(.title(26)); Text(f).foregroundStyle(Ink.dim); Button("Go back") { app.finish(ride) }.buttonStyle(MainButton()) }.padding(28).background(Ink.plate) }
+                if let f = ride.failure { VStack(spacing: 14) { Text("The road couldn't be drawn").font(.title(26)); Text(f).foregroundStyle(Ink.dim); Text("Your trainer, your numbers and the recording all work without it.").foregroundStyle(Ink.dim); HStack { Button("Ride on without it") { ride.rideOn() }.buttonStyle(MainButton()); Button("End ride") { app.finish(ride) }.buttonStyle(PlainPlate()) } }.padding(28).background(Ink.plate) }
             }
         }.foregroundStyle(Ink.chalk).background(Ink.slate)
         #if os(macOS)
@@ -41,7 +42,7 @@ struct RideView: View {
     private func poke() { if !controls { withAnimation(.easeOut(duration: 0.15)) { controls = true } }; wake += 1 }
     private func key(_ k: KeyPress) -> KeyPress.Result {
         switch k.key { case .upArrow: ride.nudge(true); case .downArrow: ride.nudge(false); case .space: ride.togglePause(); case .rightArrow: ride.session.skipStep(); case .leftArrow: ride.session.previousStep(); case .escape: panel = nil; ending = true
-        default: switch k.characters { case "e": ride.toggleMode(); case "v": let a = Style.allCases; ride.view = a[(a.firstIndex(of: ride.view)! + 1) % a.count]; case "h": ride.hideHUD.toggle(); case "l": ride.session.markLap(); case "w": ride.wave(); default: return .ignored } }; poke(); return .handled }
+        default: switch k.characters { case "e": ride.toggleMode(); case "v": let a = Style.allCases; ride.view = a[((a.firstIndex(of: ride.view) ?? 0) + 1) % a.count]; case "h": ride.hideHUD.toggle(); case "l": ride.session.markLap(); case "w": ride.wave(); default: return .ignored } }; poke(); return .handled }
 }
 
 /// Flat ink over the picture: dark enough to read on snow.
@@ -56,7 +57,7 @@ private struct Cockpit: View { let ride: RideModel, s: CGFloat; @Environment(App
                 Rectangle().fill(Ink.zone(z)).frame(width: 10 * s)
                 VStack(alignment: .leading, spacing: -7 * s) { HStack(alignment: .firstTextBaseline, spacing: 6 * s) { Text("\(Int(v.power.rounded()))").font(.figure(70 * s, .bold)).contentTransition(.identity); Text("W").font(.figure(24 * s)).foregroundStyle(Ink.dim) }; Text(under(v)).font(.label(14 * s, .semibold)).foregroundStyle(tint(v)).lineLimit(1) }
             }.frame(width: 226 * s, alignment: .leading)
-            Figure(s: s, big: v.heart.map { "\(Int($0))" } ?? "–", unit: "bpm", note: heartNote(v), tint: v.heart == nil ? Ink.dim : Ink.heartZone(HeartRateZones(app.profile).zone(v.heart!))).frame(width: 128 * s, alignment: .leading)
+            Figure(s: s, big: v.heart.map { "\(Int($0))" } ?? "–", unit: "bpm", note: heartNote(v), tint: v.heart == nil ? Ink.dim : Ink.heartZone(HeartRateZones(app.profile).zone(v.heart ?? 0))).frame(width: 128 * s, alignment: .leading)
             Figure(s: s, big: v.cadence.map { "\(Int($0))" } ?? "–", unit: "rpm", note: v.step?.cadence.map { "aim for \($0)" } ?? " ", tint: Ink.dim).frame(width: 112 * s, alignment: .leading)
             Trace(points: ride.trail, ftp: app.profile.ftp, rest: app.profile.restHR, max: app.profile.maxHR).padding(.vertical, 12 * s).padding(.trailing, 22 * s)
             Figure(s: s, big: Say.speed(v.speed, u), unit: u == .metric ? "km/h" : "mph", note: Say.km(v.distance, u), tint: Ink.dim).frame(width: 130 * s, alignment: .leading)

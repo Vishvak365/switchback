@@ -7,7 +7,7 @@ import RideCore
 /// The body has to sit, hold and pedal as a cyclist does, in every position and for both bodies.
 @Suite struct RiderFormTests {
     static let device = MTLCreateSystemDefaultDevice()
-    func rigs() throws -> [(String, RiderRig)] { guard let d = Self.device else { return [] }; return try ["m", "f"].map { ($0, RiderRig(try Mesh("rider_" + $0, d))) } }
+    func rigs() throws -> [(String, RiderRig)] { guard let d = Self.device else { return [] }; return try ["m", "f"].map { ($0, try RiderRig(Mesh("rider_" + $0, d))) } }
     func pose(_ b: String, _ crank: Double, _ change: (inout RiderPose) -> Void = { _ in }) -> RiderPose { var k = KitStyle(); k.femaleBody = b == "f"; var p = RiderPose(id: 1, position: .zero, yaw: 0, pitch: 0, lean: 0, crank: crank, wheel: 0, style: RiderLook(k)); p.effort = 0.9; change(&p); return p }
     func at(_ m: simd_float4x4, _ v: SIMD3<Float>) -> SIMD3<Float> { let q = m * SIMD4(v, 1); return [q.x, q.y, q.z] }
     func angle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) -> Float { acos(min(max(simd_dot(simd_normalize(a - b), simd_normalize(c - b)), -1), 1)) * 180 / .pi }

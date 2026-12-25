@@ -171,7 +171,7 @@ public struct ZwiftControllerDecoder: Sendable {
             guard let tag = varint() else { break }
             switch tag & 7 {
             case 0: guard let v = varint() else { return out }; if out[Int(tag >> 3)] == nil { out[Int(tag >> 3)] = v }
-            case 2: guard let n = varint(), i + Int(min(n, 4096)) <= b.count else { return out }; i += Int(n)
+            case 2: guard let n = varint(), n <= UInt64(b.count - i) else { return out }; i += Int(n)
             case 5: i += 4
             case 1: i += 8
             default: return out

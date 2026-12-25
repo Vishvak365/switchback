@@ -13,6 +13,11 @@ public struct SensorFrame: Sendable, Equatable {
         self.wheelKph = wheelKph
         self.power = power; self.altPower = altPower; self.cadence = cadence; self.heartRate = heartRate; self.balance = balance
     }
+    /// Without the readings that no rider and no trainer can make.
+    public var sound: SensorFrame {
+        func o(_ v: Double?, _ r: ClosedRange<Double>) -> Double? { v.flatMap { $0.isFinite && r.contains($0) ? $0 : nil } }
+        return SensorFrame(power: o(power, 0...4000), altPower: o(altPower, 0...4000), cadence: o(cadence, 0...254), heartRate: o(heartRate, 1...254), balance: o(balance, 0...1), wheelKph: o(wheelKph, 0...250))
+    }
 }
 
 /// What the trainer should do next.
@@ -33,6 +38,11 @@ public struct RideSettings: Codable, Equatable, Sendable {
     public var autoPause = true
     public var drafting = true
     public init() {}
+    /// Settings saved by another version of the app keep everything both of them know.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self), p = RideSettings(); hillFeel = c.value(.hillFeel, or: p.hillFeel).held(0...1, or: p.hillFeel); descentFloor = c.value(.descentFloor, or: p.descentFloor).held(-0.2...0, or: p.descentFloor); virtualShifting = c.value(.virtualShifting, or: true); autoShift = c.value(.autoShift, or: true)
+        preferredCadence = c.value(.preferredCadence, or: p.preferredCadence).held(40...130, or: p.preferredCadence); physicalRatio = c.value(.physicalRatio, or: p.physicalRatio).held(0.5...6, or: p.physicalRatio); autoPause = c.value(.autoPause, or: true); drafting = c.value(.drafting, or: true)
+    }
 }
 
 /// Best earlier attempt at a route: seconds elapsed at each 25 m.
@@ -159,6 +169,8 @@ public final class RideSession {
     /// Speed over the road, the pull of the group included. Distance is the sum of this.
     public var roadSpeed: Double { speed * catchUp }
     public var onSample: ((RideSample) -> Void)?
+    /// Told where a lap ended, in seconds recorded.
+    public var onLap: ((Int) -> Void)?
 
     private var shifter = AutoShifter()
     private var governor: HeartRateGovernor?
@@ -172,7 +184,7 @@ public final class RideSession {
     private var lapStart = 0
 
     public init(route: Route, profile: RiderProfile, workout: Workout? = nil, settings: RideSettings = .init(), startOffset: Double = 0) {
-        self.route = route; self.profile = profile; self.settings = settings; self.startOffset = startOffset
+        let profile = profile.sound, startOffset = startOffset.held(-1e7...1e7, or: 0); self.route = route; self.profile = profile; self.settings = settings; self.startOffset = startOffset
         position = startOffset
         physics = RidePhysics(profile: profile)
         metrics = LiveMetrics(profile: profile)
@@ -199,17 +211,18 @@ public final class RideSession {
         } else { erg.disengage() }
     }
     public func adjustTarget(_ watts: Double) {
+        let watts = watts.held(-1000...1000, or: 0)
         if governor != nil { governor?.nudge(watts) }
         else if player != nil { player!.bias = min(max(player!.bias + watts / max(profile.ftp, 1), 0.5), 1.5) }
         else { manualTarget = min(max(manualTarget + watts, 40), 1200) }
     }
-    public func setManualTarget(_ w: Double) { manualTarget = min(max(w, 40), 1200) }
+    public func setManualTarget(_ w: Double) { manualTarget = w.held(40...1200, or: manualTarget) }
     public func shift(_ by: Int) { gears.shift(by); settings.autoShift = false }
     public func setAutoShift(_ on: Bool) { settings.autoShift = on }
     public func skipStep() { player?.skip(); erg.engage() }
     public func previousStep() { player?.back(); erg.engage() }
-    public func extendStep(_ s: Double) { player?.extend(by: s) }
-    public func markLap() { if samples.count > lapStart { laps.append(lapStart..<samples.count); lapStart = samples.count } }
+    public func extendStep(_ s: Double) { guard s.isFinite, abs(s) < 86_400 else { return }; player?.extend(by: s) }
+    public func markLap() { if samples.count > lapStart { laps.append(lapStart..<samples.count); lapStart = samples.count; onLap?(lapStart) } }
     public func finish() { if lapStart > 0 { markLap() } }
 
     // MARK: Reading
@@ -227,7 +240,7 @@ public final class RideSession {
 
     /// - Parameter dt: seconds since the last call. Any size is safe.
     public func tick(_ dt: Double, _ input: SensorFrame) {
-        guard dt > 0 else { return }
+        guard dt > 0, dt.isFinite else { return }; let dt = min(dt, 60), input = input.sound
         frame = input
         let power = max(input.power ?? 0, 0)
         power1s += (power - power1s) * min(1, dt)
@@ -255,7 +268,7 @@ public final class RideSession {
         if let p = player, let step = p.step {
             if case .heartRate(let lo, let hi) = step.target {
                 let z = HeartRateZones(profile)
-                if governedStep != p.index {
+                if governor == nil || governedStep != p.index { // It is also nil after going on to a step in watts and back again.
                     // Carry on from the last heart-rate block's finding rather than guess again.
                     let start = governor.map { min($0.watts, step.intensity(at: 0) * profile.ftp * 1.05) } ?? step.intensity(at: 0) * profile.ftp
                     governor = HeartRateGovernor(startWatts: start * p.bias, ftp: profile.ftp); governedStep = p.index
@@ -267,7 +280,7 @@ public final class RideSession {
                 wanted = p.targetWatts(ftp: profile.ftp)
             }
         } else if player == nil, mode == .erg { wanted = manualTarget }
-        targetWatts = wanted
+        wanted = wanted.map { $0.held(0...2500, or: 0) }; targetWatts = wanted
 
         if mode == .erg, let wanted, !isPaused {
             if erg.phase == .off { erg.engage() }
@@ -302,6 +315,7 @@ public final class RideSession {
         speed = physics.step(speed: speed, power: power, grade: route.grade(ridden: position), draft: draft, braking: speed > limit ? min((speed - limit) * 1.5, 4) : 0, dt: dt)
         // Air drag at crawling speed is tiny; stop fully rather than creep for a minute.
         if power < 1, speed < 0.4 { speed = max(0, speed - 0.5 * dt) }
+        if !speed.isFinite { speed = 0 }; if !draft.isFinite { draft = 1 }; if !catchUp.isFinite { catchUp = 1 }
         let before = position
         position += roadSpeed * dt
         if speed > 0.1 { movingTime += dt; movingJoules += power * dt }

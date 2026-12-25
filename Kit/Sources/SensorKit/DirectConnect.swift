@@ -8,7 +8,7 @@ public enum DirectConnectFrame {
     public struct Message: Equatable, Sendable { public var kind: UInt8; public var sequence: UInt8; public var status: UInt8; public var body: Data }
 
     public static func encode(_ k: Kind, sequence: UInt8, status: UInt8 = 0, body: Data = Data()) -> Data {
-        Data([1, k.rawValue, sequence, status, UInt8(body.count >> 8), UInt8(body.count & 0xFF)]) + body
+        Data([1, k.rawValue, sequence, status, UInt8(truncatingIfNeeded: body.count >> 8), UInt8(truncatingIfNeeded: body.count)]) + body
     }
     /// Removes and returns every complete message; partial ones wait for more bytes.
     public static func drain(_ buffer: inout Data) -> [Message] {

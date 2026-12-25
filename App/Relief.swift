@@ -30,7 +30,7 @@ enum Relief {
         let span = max(x1 - x0, z1 - z0) * 1.16 + 260, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, look = BiomeLook.of(route.biome, route: route), paint = Paint.of(route.biome), seed = Int(route.seed % 997), sea = Float(r.waterLevel)
         // The ground, then a finer map of it with trees standing on it.
         let n = 440, m = 1500, step0 = span / Double(n - 1); var ground = Grid(n: n, v: .init(repeating: 0, count: n * n)); for j in 0..<n { for i in 0..<n { ground.v[j * n + i] = Float(r.groundHeight(x: cx - span / 2 + Double(i) * step0, z: cz - span / 2 + Double(j) * step0)) } }
-        let bed = ground, lo = max(ground.v.min()!, sea - 30), hi = ground.v.max()!, up = Float(min(1.7, max(1, span * 0.20 / Double(max(hi - lo, 1))))), cell = Float(span) / Float(m - 1), k = Float(n - 1) / Float(m - 1), unit = Float(span) / 1500
+        let bed = ground, lo = max(ground.v.min() ?? 0, sea - 30), hi = ground.v.max() ?? 0, up = Float(min(1.7, max(1, span * 0.20 / Double(max(hi - lo, 1))))), cell = Float(span) / Float(m - 1), k = Float(n - 1) / Float(m - 1), unit = Float(span) / 1500
         var near = Grid(n: n, v: .init(repeating: 1e9, count: n * n)); for p in line { let i = Int((p.x - cx + span / 2) / step0), j = Int((p.z - cz + span / 2) / step0); for b in -3...3 { for a in -3...3 where (0..<n).contains(i + a) && (0..<n).contains(j + b) { let q = (j + b) * n + i + a; near.v[q] = min(near.v[q], Float(hypot(cx - span / 2 + Double(i + a) * step0 - p.x, cz - span / 2 + Double(j + b) * step0 - p.z))) } } }
         nonisolated(unsafe) let tall = UnsafeMutablePointer<Float>.allocate(capacity: m * m), color = UnsafeMutablePointer<C>.allocate(capacity: m * m); defer { tall.deallocate(); color.deallocate() }
         let g = ground, nr = near
@@ -55,7 +55,7 @@ enum Relief {
             let ao = min(max(1 - (hollow.at(Float(i) * k, Float(j) * k) - g.at(Float(i) * k, Float(j) * k)) * up / Float(span) * 26, 0.62), 1.1); light[q] = color[q] * (C(1.75, 1.58, 1.34) * max(simd_dot(nrm, sun), 0) * lit + C(0.40, 0.48, 0.60) * (0.55 + 0.45 * nrm.y) * ao) } }
         // Draw each column of the picture from the front edge to the back.
         let W = width, S = Float(span) * 0.70711, kk = Float(W) * 0.485 / S, tilt: Float = 0.56, rise: Float = 0.83, base = lo - Float(span) * 0.055 / up; func py(_ h: Float, _ v: Float) -> Float { v * kk * tilt - (h - base) * up * kk * rise }
-        var top: Float = 0; for j in stride(from: 0, to: m, by: 6) { for i in stride(from: 0, to: m, by: 6) { top = min(top, py(tall[j * m + i], (Float(i + j) * cell - Float(span)) * 0.70711)) } }; let head = -top + 90, H = Int(head + S * kk * tilt) + 40
+        var top: Float = 0; for j in stride(from: 0, to: m, by: 6) { for i in stride(from: 0, to: m, by: 6) { top = min(top, py(tall[j * m + i], (Float(i + j) * cell - Float(span)) * 0.70711)) } }; let head = -top + 90, H = min(max(Int(head + S * kk * tilt) + 40, 41), 9000)
         nonisolated(unsafe) let px = UnsafeMutablePointer<UInt8>.allocate(capacity: W * H * 4); px.initialize(repeating: 0, count: W * H * 4); let half = Float(span) / 2
         DispatchQueue.concurrentPerform(iterations: W) { a in let u = (Float(a) + 0.5 - Float(W) / 2) / kk, reach = S - abs(u); guard reach > 0 else { return }
             func put(_ y: Int, _ c: C) { guard y >= 0, y < H else { return }; let o = (y * W + a) * 4; func b(_ v: Float) -> UInt8 { UInt8(min(max(v / (1 + v * 0.18), 0), 1).squareRoot() * 255) }; px[o] = b(c.x); px[o + 1] = b(c.y); px[o + 2] = b(c.z); px[o + 3] = 255 }

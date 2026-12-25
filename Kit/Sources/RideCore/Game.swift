@@ -3,6 +3,12 @@ import Foundation
 // The game. Everything is worked out from rides on this device, so it is the same with a friend, alone, or offline.
 // Two rules: points come only from things that are good for you, and nothing is ever taken away.
 
+public extension Calendar {
+    /// The first moment of the week that this date is in.
+    func week(of d: Date) -> Date { dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(for: d) }
+    func days(_ n: Int, after d: Date) -> Date { date(byAdding: .day, value: n, to: d) ?? d.addingTimeInterval(Double(n) * 86_400) }
+}
+
 /// One week of riding, small enough to send to a friend. Each number is measured against yourself.
 public struct WeekSummary: Codable, Equatable, Sendable {
     public var start: Date, seconds = 0.0, ascent = 0.0, days = 0
@@ -12,11 +18,11 @@ public struct WeekSummary: Codable, Equatable, Sendable {
     public var control: Double?
     public init(start: Date) { self.start = start }
     public init(start: Date, rides: [RideRecord], calendar: Calendar = .current) {
-        self.start = start; let end = calendar.date(byAdding: .day, value: 7, to: start)!, mine = rides.filter { $0.date >= start && $0.date < end }
+        self.start = start; let end = calendar.days(7, after: start), mine = rides.filter { $0.date >= start && $0.date < end }
         seconds = mine.reduce(0) { $0 + $1.seconds }; ascent = mine.reduce(0) { $0 + $1.ascent }; days = Set(mine.map { calendar.startOfDay(for: $0.date) }).count
-        let from = calendar.date(byAdding: .day, value: -90, to: start)!, best = rides.filter { $0.date >= from && $0.date < start }.compactMap { $0.curve[300] }.max(), now = mine.compactMap { $0.curve[300] }.max() ?? 0
+        let from = calendar.days(-90, after: start), best = rides.filter { $0.date >= from && $0.date < start }.compactMap { $0.curve[300] }.max(), now = mine.compactMap { $0.curve[300] }.max() ?? 0
         punch = best.map { $0 > 0 ? now / $0 : 0 } ?? (now > 0 ? 1 : 0)
-        let planned = mine.filter { $0.onTarget != nil }, t = planned.reduce(0) { $0 + $1.seconds }; control = t > 0 ? planned.reduce(0) { $0 + $1.onTarget! * $1.seconds } / t : nil
+        let planned = mine.filter { $0.onTarget != nil }, t = planned.reduce(0) { $0 + $1.seconds }; control = t > 0 ? planned.reduce(0) { $0 + ($1.onTarget ?? 0) * $1.seconds } / t : nil
     }
 }
 
@@ -39,11 +45,11 @@ public struct Duel: Equatable, Sendable {
         r.append(.init(id: "time", title: "Time", you: h(a.seconds), them: h(b.seconds), side: side(ta, tb, 60), need: ta > tb + 60 || tb >= 36_000 ? nil : "\(h(tb - ta + 120)) more"))
         r.append(.init(id: "climb", title: "Climbing", you: "\(Int(a.ascent)) m", them: "\(Int(b.ascent)) m", side: side(a.ascent, b.ascent, 5), need: a.ascent > b.ascent + 5 ? nil : "\(Int(b.ascent - a.ascent) + 10) m more"))
         r.append(.init(id: "punch", title: "Best 5 minutes, against your own best", you: pct(a.punch), them: pct(b.punch), side: side(a.punch, b.punch, 0.005), need: a.punch > b.punch + 0.005 ? nil : "Reach \(Int((b.punch * 100).rounded()) + 1)% of your best"))
-        r.append(.init(id: "control", title: "On target in workouts", you: pct(a.control), them: pct(b.control), side: side(a.control ?? 0, b.control ?? 0, 0.005), need: (a.control ?? 0) > (b.control ?? 0) + 0.005 ? nil : b.control == nil ? "Ride one workout to the end" : "One steady workout above \(pct(b.control!))")); rounds = r
+        r.append(.init(id: "control", title: "On target in workouts", you: pct(a.control), them: pct(b.control), side: side(a.control ?? 0, b.control ?? 0, 0.005), need: (a.control ?? 0) > (b.control ?? 0) + 0.005 ? nil : b.control == nil ? "Ride one workout to the end" : "One steady workout above \(pct(b.control))")); rounds = r
     }
     /// A fair opponent when you ride alone: the middle one of your last six weeks that had riding in them.
     public static func pastYou(_ rides: [RideRecord], now: Date = .now, calendar: Calendar = .current) -> (WeekSummary, String)? {
-        let this = calendar.dateInterval(of: .weekOfYear, for: now)!.start; let past = (1...6).compactMap { k -> WeekSummary? in let s = calendar.date(byAdding: .day, value: -7 * k, to: this)!, w = WeekSummary(start: s, rides: rides, calendar: calendar); return w.days > 0 ? w : nil }.sorted { $0.seconds < $1.seconds }
+        let this = calendar.week(of: now); let past = (1...6).compactMap { k -> WeekSummary? in let s = calendar.days(-7 * k, after: this), w = WeekSummary(start: s, rides: rides, calendar: calendar); return w.days > 0 ? w : nil }.sorted { $0.seconds < $1.seconds }
         guard !past.isEmpty else { return nil }; let w = past[past.count / 2]; return (w, "your week of \(w.start.formatted(.dateTime.day().month(.abbreviated)))")
     }
 }
@@ -56,8 +62,8 @@ public struct Rhythm: Equatable, Sendable {
     public var mendWith: Int?
     /// - Parameter rest: weeks (their first day) planned as rest. They neither count nor break anything.
     public init(rides: [RideRecord], goal: Int, rest: Set<Date> = [], now: Date = .now, calendar: Calendar = .current) {
-        self.goal = max(goal, 1); let this = calendar.dateInterval(of: .weekOfYear, for: now)!.start; let first = rides.map(\.date).min().flatMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start } ?? this
-        var starts: [Date] = [], s = first; while s <= this { starts.append(s); s = calendar.date(byAdding: .day, value: 7, to: s)! }
+        self.goal = max(goal, 1); let this = calendar.week(of: now); let first = max(rides.map(\.date).min().map { calendar.week(of: $0) } ?? this, calendar.days(-7 * 520, after: this)) // Ten years at most: a wrong clock once must not make the app count from 1970.
+        var starts: [Date] = [], s = first; while s <= this { starts.append(s); s = calendar.days(7, after: s) }
         let days = starts.map { WeekSummary(start: $0, rides: rides, calendar: calendar).days }; done = days.last ?? 0; var out: [Week] = []
         for (i, d) in days.enumerated() {
             if rest.contains(starts[i]) { out.append(.rest); continue }

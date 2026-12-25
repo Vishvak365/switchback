@@ -25,7 +25,11 @@ You need an Apple silicon Mac (M1 or later) on macOS 14 or later.
 1. Unzip it and drag Switchback to your Applications folder.
 2. Open it. macOS will say it can't check the app, because it isn't notarized by Apple yet.
 3. If you're happy to trust it, go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
-   You only do this once per version. If you'd rather not, build it yourself from the code below.
+   If you'd rather not, build it yourself from the code below.
+
+From 0.1.1 on, Switchback updates itself. The version is at the bottom left of the window; when there is a newer one,
+it says so there, and nothing is installed until you click. To look for updates it asks GitHub for the newest version
+number and sends nothing about you. You can turn that off in Settings.
 
 ## Build it
 

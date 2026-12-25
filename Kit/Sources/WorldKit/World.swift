@@ -60,12 +60,13 @@ public struct RoadField {
         if route.isLoop { pts.append([pts[0].x, pts[0].y, pts[0].z, Float(route.length)]) }
         points = pts
         let n = Int(size / Self.bin), h = size / 2, r = Self.reach; binsAcross = n
-        var cells = [[UInt32]](repeating: [], count: n * n)
-        for k in 0..<(pts.count - 1) {
+        // Count what falls in each square, then fill: one list however long the road, not one for every square of a big map.
+        func each(_ f: (Int, UInt32) -> Void) { for k in 0..<(pts.count - 1) {
             let a = pts[k], b = pts[k + 1]; func c(_ v: Float) -> Int { min(max(Int((v + h) / Self.bin), 0), n - 1) }
-            for z in c(min(a.z, b.z) - r)...c(max(a.z, b.z) + r) { for x in c(min(a.x, b.x) - r)...c(max(a.x, b.x) + r) { cells[z * n + x].append(UInt32(k)) } }
-        }
-        var s: [UInt32] = [0], it: [UInt32] = []; for c in cells { it += c; s.append(UInt32(it.count)) }
+            for z in c(min(a.z, b.z) - r)...c(max(a.z, b.z) + r) { for x in c(min(a.x, b.x) - r)...c(max(a.x, b.x) + r) { f(z * n + x, UInt32(k)) } }
+        } }
+        var s = [UInt32](repeating: 0, count: n * n + 1); each { c, _ in s[c + 1] += 1 }; for c in 0..<n * n { s[c + 1] += s[c] }
+        var it = [UInt32](repeating: 0, count: Int(s[n * n])), at = s; each { c, k in it[Int(at[c])] = k; at[c] += 1 }
         if it.isEmpty { it = [0] }
         starts = s; items = it
     }

@@ -13,7 +13,7 @@ struct Grip {
 struct RiderRig {
     static let count = 32
     let head: [SIMD3<Float>], tail: [SIMD3<Float>], index: [String: Int], bindCrank: Float, crank: Float
-    init(_ m: Mesh) { let b = m.header.bones ?? []; head = b.map { SIMD3($0.head[0], $0.head[1], $0.head[2]) }; tail = b.map { SIMD3($0.tail[0], $0.tail[1], $0.tail[2]) }; index = Dictionary(uniqueKeysWithValues: b.enumerated().map { ($1.name, $0) }); bindCrank = (m.header.crankAngle ?? 100) * .pi / 180; crank = m.header.crank ?? 0.1725 }
+    init(_ m: Mesh) throws { let b = m.header.bones ?? []; guard !b.isEmpty, b.count <= Self.count, b.allSatisfy({ $0.head.count == 3 && $0.tail.count == 3 }) else { throw RenderError.broken("rider") }; head = b.map { SIMD3($0.head[0], $0.head[1], $0.head[2]) }; tail = b.map { SIMD3($0.tail[0], $0.tail[1], $0.tail[2]) }; index = Dictionary(b.enumerated().map { ($1.name, $0) }, uniquingKeysWith: { a, _ in a }); bindCrank = (m.header.crankAngle ?? 100) * .pi / 180; crank = m.header.crank ?? 0.1725 }
 
     /// Heel lift through the stroke, radians. Must match tools/blender/rider_pose.py.
     static func heel(_ t: Float) -> Float { (16 + 11 * sin(t - 115 * .pi / 180)) * .pi / 180 }
@@ -27,7 +27,7 @@ struct RiderRig {
 
     /// Bones in the bike's own space.
     func bones(_ p: RiderPose) -> [simd_float4x4] {
-        var out = [simd_float4x4](repeating: matrix_identity_float4x4, count: Self.count); func i(_ n: String) -> Int { index[n]! }; let X = SIMD3<Float>(1, 0, 0), Y = SIMD3<Float>(0, 1, 0), Z = SIMD3<Float>(0, 0, 1), ease = Self.ease
+        var out = [simd_float4x4](repeating: matrix_identity_float4x4, count: Self.count); func i(_ n: String) -> Int { index[n] ?? 0 }; let X = SIMD3<Float>(1, 0, 0), Y = SIMD3<Float>(0, 1, 0), Z = SIMD3<Float>(0, 0, 1), ease = Self.ease
         func about(_ c: SIMD3<Float>, _ r: simd_float4x4) -> simd_float4x4 { translation(c) * r * translation(-c) }
         func aim(_ n: Int, _ a: SIMD3<Float>, _ b: SIMD3<Float>) -> simd_float4x4 { translation(a) * simd_float4x4(simd_quatf(from: simd_normalize(tail[n] - head[n]), to: simd_normalize(b - a))) * translation(-head[n]) }
         func at(_ m: simd_float4x4, _ v: SIMD3<Float>) -> SIMD3<Float> { let q = m * SIMD4(v, 1); return [q.x, q.y, q.z] }

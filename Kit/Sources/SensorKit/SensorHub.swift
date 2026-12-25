@@ -31,6 +31,7 @@ public struct SensorMemory: Codable, Equatable, Sendable {
     public var devices: [String: String] = [:]
     public var roles: [SensorRole: String] = [:]
     public init() {}
+    public init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); devices = (try? c.decode([String: String].self, forKey: .devices)) ?? [:]; roles = (try? c.decode([SensorRole: String].self, forKey: .roles)) ?? [:] }
 }
 
 /// Everything the ride needs from hardware: who is connected, what they say, and a

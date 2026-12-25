@@ -85,7 +85,7 @@ public struct Atlas: Sendable {
     public private(set) var found: [String: Date] = [:]
     public init(rides: [RideRecord], everythingOpen: Bool = false) {
         for r in rides { for f in r.found ?? [] { found[f] = min(found[f] ?? .distantFuture, r.date) }; guard let id = r.routeID, let route = RouteLibrary.all.first(where: { $0.id == id }) else { continue }; let n = max(Int(route.length / 100), 1); var b = bins[id] ?? .init(repeating: false, count: n); let from = r.startOffset ?? 0
-            for k in 0...Int(r.distance / 50) { let a = route.locate(from + Double(k) * 50).along; b[min(Int(a / route.length * Double(n)), n - 1)] = true }; bins[id] = b; seen[id] = Double(b.filter { $0 }.count) / Double(n) }
+            for k in 0...Int(r.distance.held(0...3_000_000, or: 0) / 50) { let a = route.locate(from + Double(k) * 50).along; b[min(Int(a / route.length * Double(n)), n - 1)] = true }; bins[id] = b; seen[id] = Double(b.filter { $0 }.count) / Double(n) }
         for s in Self.spots { state[s.id] = seen[s.id] != nil ? .ridden : everythingOpen || Self.start.contains(s.id) ? .open : .rumour }
         // Half a road is enough to hear about the next one.
         for s in Self.spots where (seen[s.id] ?? 0) >= 0.5 { for o in s.opens where state[o] == .rumour { state[o] = .open } }
@@ -99,6 +99,6 @@ public struct Atlas: Sendable {
     public static var places: [(route: Route, place: Place)] { RouteLibrary.all.flatMap { r in r.places.map { (r, $0) } } }
     /// Three to look for this week. The same for you and your friends.
     public func hunt(_ date: Date = .now, calendar: Calendar = .current) -> [(route: Route, place: Place)] {
-        let c = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date); var g = SplitMix64(seed: UInt64(c.yearForWeekOfYear! * 100 + c.weekOfYear!)); let start = calendar.dateInterval(of: .weekOfYear, for: date)!.start
+        let c = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date); var g = SplitMix64(seed: UInt64(max((c.yearForWeekOfYear ?? 2026) * 100 + (c.weekOfYear ?? 1), 0))); let start = calendar.week(of: date)
         let open = Self.places.filter { p in isOpen(p.route.id) && (found[p.place.id].map { $0 >= start } ?? true) }; return Array(open.map { ($0, g.next()) }.sorted { $0.1 < $1.1 }.prefix(3).map(\.0)) }
 }

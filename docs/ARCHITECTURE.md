@@ -7,7 +7,7 @@ The app is a thin layer over a Swift package. Nothing in the package knows about
 | `RideCore` | Physics, ERG, heart rate control, workouts, roads, places, game, FIT files | nothing |
 | `SensorKit` | Bluetooth, Direct Connect, trainer control, phone shifter, simulated trainer | RideCore |
 | `GroupRide` | Rooms, shared clock, relay | RideCore |
-| `ShareKit` | Strava | RideCore |
+| `ShareKit` | Strava, new versions of the app | RideCore |
 | `WorldKit` | Turns a road into ground, places and scenery | RideCore |
 | `RenderKit` | Metal renderer, rider and bike | RideCore, WorldKit |
 | `App/` | SwiftUI screens, sound, storage | all |
@@ -23,6 +23,16 @@ The app is a thin layer over a Swift package. Nothing in the package knows about
 - **Rides are saved as they happen.** After a crash the ride comes back, marked "(recovered)".
 - **Everything in the game is worked out from saved rides.** There is no separate score to lose or cheat.
 - **Simulated riders are always labelled "sim".**
+
+## Rides and updates
+
+- Every second of a ride goes to a journal in `Journals/` before anything else happens with it. The journal is removed only
+  after the finished ride has been written and read back. A journal found at launch becomes a ride.
+- Nothing that was damaged or deleted is thrown away: it moves to `Kept/`, `Deleted/` or the Trash.
+- `App/Updater.swift` and `ShareKit/Update.swift` replace the app with the newest GitHub release, only when asked and never
+  during a ride. The zip must match the SHA-256 that GitHub lists, and hold a sealed Switchback of the promised version. The two
+  apps are exchanged in one rename. The trust is in GitHub and HTTPS, the same as for a download by hand.
+- A release needs the tag `v` + `MARKETING_VERSION`, and the file name `Switchback-mac.zip`. The app shows the notes up to `## Install`.
 
 ## Picture
 

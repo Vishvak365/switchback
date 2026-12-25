@@ -18,21 +18,29 @@ import simd
     struct Callout: Identifiable { var id: String, anchor: CGPoint, label: String, value: String }
 
     let app: AppModel, plan: RidePlan, session: RideSession, group: GroupSession?, started = Date.now
+    /// Why the ride can't be written down as it happens. Shown until it can.
+    private(set) var diskTrouble: String?
     private(set) var shown = Shown(); private(set) var neighbours: [Neighbour] = []; private(set) var notice: Notice?; private(set) var trail: [(p: Double, h: Double?, t: Double?)] = []; private(set) var loading = true; private(set) var failure: String?; private(set) var remoteURL: URL?
     var view: RideView.Style { didSet { app.prefs.view = view; shotLeft = 0 } }; var hour: Double; var cloud: Double; var wet: Double; var hideHUD = false
     @ObservationIgnored private(set) var callouts: [Callout] = []; @ObservationIgnored var renderer: Renderer?
-    @ObservationIgnored private var motion = RiderMotion(seed: 7); @ObservationIgnored private var others: [String: RiderMotion] = [:]; @ObservationIgnored private var journal: RideStore.Journal?; @ObservationIgnored private var last = 0.0; @ObservationIgnored private var clock = 0.0; @ObservationIgnored private var hudClock = 1.0; @ObservationIgnored private var noticeLeft = 0.0; @ObservationIgnored private var queue: [Notice] = []; @ObservationIgnored private var bunch: Bunch; @ObservationIgnored private var eye = SIMD3<Double>(); @ObservationIgnored private var gaze = SIMD3<Double>(); @ObservationIgnored private var shot = Shot.chase; @ObservationIgnored private var shotLeft = 0.0; @ObservationIgnored private var shotAge = 0.0; @ObservationIgnored private var shotAt = 0.0; @ObservationIgnored private var rng = SystemRandomNumberGenerator(); @ObservationIgnored private var remote: PhoneRemote?; @ObservationIgnored private var sound: RideSound?; @ObservationIgnored private var fatigue = 0.0; @ObservationIgnored private var soak = 0.0; @ObservationIgnored private var dirt = 0.0; @ObservationIgnored private var drinkIn: Double; @ObservationIgnored private var results = 0; @ObservationIgnored private var climbSaid = false; @ObservationIgnored private var halfway = false; @ObservationIgnored private var minuteSaid = -1; @ObservationIgnored private var dirtyLight = Daylight(); @ObservationIgnored private var cadenceHold = 0.0
+    @ObservationIgnored private var motion = RiderMotion(seed: 7); @ObservationIgnored private var others: [String: RiderMotion] = [:]; @ObservationIgnored private let journal: RideStore.Journal; @ObservationIgnored private var last = 0.0; @ObservationIgnored private var clock = 0.0; @ObservationIgnored private var hudClock = 1.0; @ObservationIgnored private var noticeLeft = 0.0; @ObservationIgnored private var queue: [Notice] = []; @ObservationIgnored private var bunch: Bunch; @ObservationIgnored private var eye = SIMD3<Double>(); @ObservationIgnored private var gaze = SIMD3<Double>(); @ObservationIgnored private var shot = Shot.chase; @ObservationIgnored private var shotLeft = 0.0; @ObservationIgnored private var shotAge = 0.0; @ObservationIgnored private var shotAt = 0.0; @ObservationIgnored private var rng = SystemRandomNumberGenerator(); @ObservationIgnored private var remote: PhoneRemote?; @ObservationIgnored private var sound: RideSound?; @ObservationIgnored private var fatigue = 0.0; @ObservationIgnored private var soak = 0.0; @ObservationIgnored private var dirt = 0.0; @ObservationIgnored private var drinkIn: Double; @ObservationIgnored private var results = 0; @ObservationIgnored private var climbSaid = false; @ObservationIgnored private var halfway = false; @ObservationIgnored private var minuteSaid = -1; @ObservationIgnored private var dirtyLight = Daylight(); @ObservationIgnored private var cadenceHold = 0.0
     private enum Shot: CaseIterable { case chase, bike, front, drone, wheel, roadside, glance }
 
     init(app: AppModel, plan: RidePlan, group: GroupSession?, at: Double = 0) {
         self.app = app; self.plan = plan; self.group = group; view = app.prefs.view; hour = plan.hour; cloud = plan.cloud; wet = plan.wet; bunch = Bunch(seed: UInt64(Date.now.timeIntervalSince1970)); drinkIn = app.prefs.drinkEvery * 60
         session = RideSession(route: plan.route, profile: app.profile, workout: plan.workout, settings: app.prefs.ride, startOffset: at); if plan.ghost { session.ghost = app.store.ghost(route: plan.route.id) }
         if plan.bunch, group == nil { let level = (plan.workout?.plannedLoad.intensity ?? 0.65) * app.profile.wattsPerKg; let k: [(String, UInt32, UInt32, BikeKind, Bool)] = [("Ines", 0xC9472E, 0xF2EFE6, .climber, true), ("Tomas", 0x3B6E8F, 0x1B2A33, .steel, false), ("Aiko", 0x4F8A5B, 0x20312A, .aero, true)]; session.partners = k.enumerated().map { i, q in var s = KitStyle(); s.jersey = q.1; s.accent = q.2; s.bikeKind = q.3; s.femaleBody = q.4; s.ponytail = q.4; s.bike = q.2; s.fade = q.1; s.pattern = [.solid, .hoops, .fade][i]; s.skin = [0xC08A6B, 0x8B5E45, 0xD3A184][i]; return PacePartner(id: "sim\(i)", name: q.0, wattsPerKg: max(level, 1.2) * [1.0, 0.98, 1.03][i], distance: at + [9.0, 14, -6][i], lane: [0.8, 1.9, 1.1][i], kit: s, staysWithYou: true, phase: Double(i) * 2.1) } }
-        journal = try? app.store.beginJournal(date: started, title: plan.workout?.name ?? plan.route.name, route: plan.route, workoutID: plan.workout?.id, profile: app.profile); session.onSample = { [weak self] s in self?.sampled(s) }
+        journal = app.store.beginJournal(date: started, title: plan.workout?.name ?? plan.route.name, route: plan.route, workoutID: plan.workout?.id, profile: app.profile, startOffset: at); let journal = journal; session.onSample = { [weak self] s in self?.sampled(s) }; session.onLap = { journal.lap(at: $0) }; journal.onTrouble = { [weak self] t in Task { @MainActor in self?.diskTrouble = t } }
         app.hub.onButton = { [weak self] b in self?.button(b) }; if app.prefs.sound { sound = RideSound(volume: app.prefs.volume) }
+        Task { [weak self] in try? await Task.sleep(for: .seconds(4)); self?.startPulse() } // Even if no picture ever comes.
     }
+    /// The ride goes on without the road.
+    func withoutPicture(_ why: String) { if renderer == nil, failure == nil { failure = why }; loading = false; startPulse() }
+    func rideOn() { failure = nil }
+    func flush() { journal.flush() }
+    var isWorthKeeping: Bool { session.samples.count >= 60 }
     func prepare(_ device: MTLDevice) {
-        guard renderer == nil, failure == nil else { return }; level = device.recommendedMaxWorkingSetSize > 9_000_000_000 ? 0 : 1; let q: Quality = app.prefs.quality == "auto" ? (level == 0 ? .high : .balanced) : app.prefs.quality == "high" ? .high : app.prefs.quality == "balanced" ? .balanced : .light
+        guard renderer == nil, failure == nil else { return }; defer { startPulse() }; level = device.recommendedMaxWorkingSetSize > 9_000_000_000 ? 0 : 1; let q: Quality = app.prefs.quality == "auto" ? (level == 0 ? .high : .balanced) : app.prefs.quality == "high" ? .high : app.prefs.quality == "balanced" ? .balanced : .light
         do { let r = try Renderer(device: device, quality: q); try r.load(plan.route); sites = r.sites; renderer = r } catch { failure = error.localizedDescription }; loading = false
     }
 
@@ -45,10 +53,11 @@ import simd
     func startRemote() async { guard remote == nil else { return }; let r = PhoneRemote(); r.onPress = { [weak self] p in Task { @MainActor in self?.press(p) } }; do { let port = try await r.start(); remote = r; remoteURL = r.url(port: port); if remoteURL == nil { app.problem = "This device isn't on a network that your phone can reach." } } catch { app.problem = "The phone shifter couldn't start: \(error.localizedDescription)" } }
     private func press(_ p: PhoneRemote.Press) { switch p { case .up, .harder: nudge(true); case .down, .easier: nudge(false); case .mode: toggleMode(); case .skip: session.skipStep(); case .lap: session.markLap(); case .pause: togglePause(); case .wave: wave() } }
     /// Ends and saves the ride. Nil when there was nothing worth keeping.
-    func close() -> (RideRecord, [RideSample], URL?)? {
-        over = true; pulse?.invalidate(); session.finish(); app.hub.send(.simulation(grade: 0, crr: 0.004, windCoefficient: 0.1), urgent: true); app.hub.onButton = nil; remote?.stop(); sound?.stop(); group?.leave(); guard session.samples.count >= 60 else { journal?.close(discard: true); return nil }
-        var r = RideRecord(date: started, title: plan.workout?.name ?? plan.route.name, route: plan.route, workoutID: plan.workout?.id, samples: session.samples, profile: app.profile, segments: group == nil ? session.segmentResults : []); r.startOffset = session.startOffset; r.found = found.isEmpty ? nil : found
-        do { let u = try app.store.save(r, samples: session.samples, laps: session.laps, profile: app.profile, route: plan.route); if group == nil, plan.workout == nil || plan.ghost { app.store.offerGhost(session.trace, route: plan.route) }; journal?.close(discard: true); return (r, session.samples, u) } catch { app.problem = "The ride couldn't be saved: \(error.localizedDescription). A copy is kept and will be recovered next time you open Switchback."; journal?.close(discard: false); return (r, session.samples, nil) }
+    func close(leaving: Bool = true) -> (RideRecord, [RideSample], URL?)? {
+        guard !over else { return nil }; over = true; pulse?.invalidate(); session.finish(); app.hub.send(.simulation(grade: 0, crr: 0.004, windCoefficient: 0.1), urgent: true); app.hub.onButton = nil; remote?.stop(); sound?.stop(); if leaving { group?.leave() }; guard isWorthKeeping else { journal.close(discard: true); return nil }
+        var r = RideRecord(id: journal.id, date: started, title: plan.workout?.name ?? plan.route.name, route: plan.route, workoutID: plan.workout?.id, samples: session.samples, profile: app.profile, segments: group == nil ? session.segmentResults : []); r.startOffset = session.startOffset; r.found = found.isEmpty ? nil : found
+        if group == nil, plan.workout == nil || plan.ghost { app.store.offerGhost(session.trace, route: plan.route) }
+        let kept = app.keep(Unsaved(record: r, samples: session.samples, laps: session.laps, profile: app.profile, route: plan.route, journal: journal, why: "")); return (r, session.samples, kept ? app.store.fit(r, route: plan.route) : nil)
     }
 
     // MARK: Places
@@ -57,7 +66,7 @@ import simd
     private func lookOut() -> (Double, Place)? { let rt = plan.route, l = rt.locate(session.position); return rt.places.compactMap { p -> (Double, Place)? in guard p.when.matches(hour: hour, wet: wet), !found.contains(p.id) else { return nil }; var d = p.at * rt.length - l.along; if l.reversed { d = -d } else if rt.isLoop, d < -20 { d += rt.length }; return d > -20 ? (d, p) : nil }.min { $0.0 < $1.0 } }
     private func explore() {
         guard clock > 4, let (d, p) = lookOut() else { return }
-        if d < 14 { found.append(p.id); let before = app.atlas.found[p.id]; post(.init(title: before == nil ? "Found: \(p.name)" : p.name, detail: p.note, picture: p.id)); sound?.chime() }
+        if d < 14 { found.append(p.id); journal.found(p.id); let before = app.atlas.found[p.id]; post(.init(title: before == nil ? "Found: \(p.name)" : p.name, detail: p.note, picture: p.id)); sound?.chime() }
         if app.prefs.showPlaces, view == .chase || view == .director, d < max(session.speed * 2.2, 16), !glanced.contains(p.id), let s = sites.first(where: { $0.place.id == p.id }) { glanced.insert(p.id); glance = s; shot = .glance; shotLeft = 7; shotAge = 0; eye = .zero }
     }
 
@@ -74,11 +83,13 @@ import simd
 
     // MARK: Every frame
     func frame(_ out: MTLTexture, _ drawable: CAMetalDrawable?, now: Double) {
-        if pulse == nil { startPulse() }; let dt = catchUp(to: now); guard let r = renderer else { return }; pace(r, dt); draw(r, out, drawable, min(dt, 0.25))
+        startPulse(); let dt = catchUp(to: now); guard let r = renderer else { return }; if r.skipped > missed + 90 { missed = r.skipped; r.quality = .least }; pace(r, dt); // The chip is out of room: ask for less.
+        draw(r, out, drawable, min(dt, 0.25))
     }
     /// The ride must go on when nothing is drawn: a covered window, a hidden app, a display that sleeps. This beat takes over whenever frames stop coming.
     @ObservationIgnored private var pulse: Timer?; @ObservationIgnored private(set) var beats = 0
-    private func startPulse() { let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] t in MainActor.assumeIsolated { guard let self, !self.over else { t.invalidate(); return }; let now = CACurrentMediaTime(); if now - self.last > 0.15 { self.beats += 1; self.catchUp(to: now) } } }; RunLoop.main.add(t, forMode: .common); pulse = t }
+    @ObservationIgnored private var missed = 0
+    private func startPulse() { guard pulse == nil, !over else { return }; let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] t in MainActor.assumeIsolated { guard let self, !self.over else { t.invalidate(); return }; let now = CACurrentMediaTime(); if now - self.last > 0.15 { self.beats += 1; self.catchUp(to: now) } } }; RunLoop.main.add(t, forMode: .common); pulse = t }
     /// Rides up to this moment in small steps. After a long gap (the Mac slept) only the last seconds count.
     @discardableResult private func catchUp(to now: Double) -> Double { guard !over else { return 1 / 60 }
         let gap = last == 0 ? 1 / 60 : min(max(now - last, 0.001), 5) * Rehearsal.rate; last = now; let n = max(Int((gap / 0.1).rounded(.up)), 1); for _ in 0..<n { advance(gap / Double(n)) }; return gap
@@ -120,7 +131,7 @@ import simd
     func roll(intro: Bool) { clock = intro ? 0 : 30; queue = []; notice = nil; noticeLeft = 0; bunchQuiet = 14 }
     func cut(_ name: String) { shot = ["chase": .chase, "bike": .bike, "front": .front, "drone": .drone, "wheel": .wheel, "roadside": .roadside][name] ?? .chase; shotLeft = 1e9; shotAge = 0; shotAt = session.position + max(session.speed * 2.6, 16); eye = .zero }
     private func camera(_ r: Renderer, _ me: Spot, _ dt: Double) -> Camera {
-        shotAge += dt; shotLeft -= dt; if shotLeft <= 0 { switch view { case .chase: shot = .chase; case .director: shot = Shot.allCases.filter { $0 != shot && $0 != .glance }.randomElement(using: &rng)!; case .side: shot = .bike; case .front: shot = .front; case .drone: shot = .drone }; shotLeft = view == .director ? Double.random(in: 9...15) : 1e9; shotAge = 0; shotAt = session.position + max(session.speed * 4.5, 24); eye = .zero }
+        shotAge += dt; shotLeft -= dt; if shotLeft <= 0 { switch view { case .chase: shot = .chase; case .director: shot = Shot.allCases.filter { $0 != shot && $0 != .glance }.randomElement(using: &rng) ?? .chase; case .side: shot = .bike; case .front: shot = .front; case .drone: shot = .drone }; shotLeft = view == .director ? Double.random(in: 9...15) : 1e9; shotAge = 0; shotAt = session.position + max(session.speed * 4.5, 24); eye = .zero }
         let t = shotAge; var e = me.p, g = me.p, fov = 50.0
         /// Metres to the right, forward and up of a point on the road.
         func off(_ s: Spot, _ right: Double, _ ahead: Double, _ up: Double) -> SIMD3<Double> { var v = s.p; v += s.right * right; v += s.f * ahead; v.y += up; return v }
@@ -151,14 +162,14 @@ import simd
         let v = max(session.speed, 3); var n = session.partners.map { Neighbour(id: $0.id, name: $0.name, seconds: ($0.distance - session.position) / v, watts: $0.power, simulated: true) }; n += (group?.riders ?? []).map { Neighbour(id: "g\($0.id)", name: $0.card.name, seconds: ($0.distance - session.position) / v, watts: $0.latest?.power ?? 0, simulated: false) }; if !n.isEmpty { n.append(.init(id: "me", name: "You", seconds: 0, watts: s.power, simulated: false, isYou: true)) }; n.sort { $0.seconds > $1.seconds }; if n != neighbours { neighbours = n }
         remote?.set(.init(gear: s.gear, watts: Int(s.power), heart: s.heart.map { Int($0) }, target: s.target.map { Int($0) }, mode: s.mode.rawValue, step: s.step?.note))
     }
-    private func sampled(_ s: RideSample) { journal?.append(s); trail.append((s.power, s.heartRate, s.target)); if trail.count > 600 { trail.removeFirst(trail.count - 600) } }
+    private func sampled(_ s: RideSample) { journal.append(s); trail.append((s.power, s.heartRate, s.target)); if trail.count > 600 { trail.removeFirst(trail.count - 600) } }
     func post(_ n: Notice) { queue.append(n) }
     @ObservationIgnored private var rehearsing = false; @ObservationIgnored private var bunchQuiet = 0.0
     private func tellStories(_ dt: Double) {
         guard !rehearsing else { return }; bunchQuiet -= dt
         explore()
         noticeLeft -= dt; if noticeLeft <= 0 { if !queue.isEmpty { notice = queue.removeFirst(); noticeLeft = notice?.picture == nil ? 5.5 : 8 } else if notice != nil { notice = nil } }
-        if session.segmentResults.count > results { let r = session.segmentResults.last!; results = session.segmentResults.count; let best = app.rides.flatMap(\.segments).filter { $0.segment == r.segment }.map(\.seconds).min(); post(.init(title: r.name, detail: "\(Say.clock(r.seconds)) at \(Int(r.watts)) W" + (best.map { r.seconds < $0 ? ", your best by \(Say.clock($0 - r.seconds))" : ", \(Say.clock(r.seconds - $0)) off your best" } ?? ", first time"))); if let l = bunch.say(.summit, at: clock) { talk(l) } }
+        if session.segmentResults.count > results, let r = session.segmentResults.last { session.segmentResults[results...].forEach { journal.segment($0) }; results = session.segmentResults.count; let best = app.rides.flatMap(\.segments).filter { $0.segment == r.segment }.map(\.seconds).min(); post(.init(title: r.name, detail: "\(Say.clock(r.seconds)) at \(Int(r.watts)) W" + (best.map { r.seconds < $0 ? ", your best by \(Say.clock($0 - r.seconds))" : ", \(Say.clock(r.seconds - $0)) off your best" } ?? ", first time"))); if let l = bunch.say(.summit, at: clock) { talk(l) } }
         guard clock > 8 else { return }; if let l = bunch.say(.hello, at: clock > 9 ? -1000 : clock) { talk(l) }; if session.activeSegment?.segment.kind == .climb, !climbSaid { climbSaid = true; if let l = bunch.say(.climbStarts, at: clock) { talk(l) } } else if session.activeSegment == nil { climbSaid = false }
         if !halfway, shown.progress > 0.5 { halfway = true; if let l = bunch.say(.halfway, at: clock) { talk(l) } }; if session.flow.streak > 90, let l = bunch.say(.strong, at: clock) { talk(l) }; if let p = session.player, let s = p.step, s.intensity(at: 0) > 0.9, p.stepRemaining < 60, p.stepRemaining > 55, minuteSaid != p.index { minuteSaid = p.index; if let l = bunch.say(.lastMinute, at: clock) { talk(l) } }
     }

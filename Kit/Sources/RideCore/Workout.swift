@@ -20,6 +20,10 @@ public struct WorkoutStep: Codable, Equatable, Hashable, Identifiable, Sendable 
         self.seconds = seconds; self.target = target; self.cadence = cadence; self.note = note
     }
 
+    var sound: WorkoutStep {
+        var s = self; s.seconds = seconds.held(0...86_400, or: 0); s.cadence = cadence.map { min(max($0, 0), 250) }; s.note = note.map { String($0.prefix(400)) }; func p(_ v: Double) -> Double { v.held(0...10, or: 0.5) }; func h(_ v: Double) -> Double { v.held(0...1.2, or: 0.5) }
+        switch target { case .power(let a): s.target = .power(p(a)); case .ramp(let a, let b): s.target = .ramp(from: p(a), to: p(b)); case .heartRate(let a, let b): s.target = .heartRate(low: min(h(a), h(b)), high: max(h(a), h(b))); case .free: break }; return s
+    }
     /// Fraction of FTP at a point in the step. Heart-rate steps report the power you
     /// would expect at that heart rate, for drawing and for the starting guess.
     public func intensity(at t: Double) -> Double {
@@ -57,7 +61,17 @@ public struct Workout: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var blocks: [WorkoutBlock]
 
     public init(id: String = UUID().uuidString, name: String, summary: String = "", category: WorkoutCategory, blocks: [WorkoutBlock]) {
-        self.id = id; self.name = name; self.summary = summary; self.category = category; self.blocks = blocks
+        self.id = id; self.name = name; self.summary = summary; self.category = category; self.blocks = blocks; self = sound
+    }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self); name = try c.decode(String.self, forKey: .name); blocks = try c.decode([WorkoutBlock].self, forKey: .blocks); id = c.value(.id, or: UUID().uuidString); summary = c.value(.summary, or: ""); category = c.value(.category, or: .custom); self = sound
+    }
+    /// The same workout inside what can be ridden: a day at most, every step a real length of time, every number a number. Files and friends can send anything.
+    public var sound: Workout {
+        var w = self, left = 86_400.0, count = 0; w.name = String(name.prefix(200)); w.summary = String(summary.prefix(4000)); w.blocks = []
+        for b in blocks { var k = b; k.steps = b.steps.prefix(500).map(\.sound); let one = k.steps.reduce(0) { $0 + $1.seconds }; guard !k.steps.isEmpty else { continue }
+            k.repeats = min(max(b.repeats, 1), 500, (3000 - count) / k.steps.count, one > 0 ? Int(left / one) : 1); guard k.repeats > 0 else { break }; left -= one * Double(k.repeats); count += k.steps.count * k.repeats; w.blocks.append(k) }
+        return w
     }
 
     /// Steps in riding order with repeats expanded and fresh identities.
@@ -101,7 +115,7 @@ public struct WorkoutPlayer: Sendable {
     /// Returns true when a new step began.
     @discardableResult public mutating func advance(_ dt: Double) -> Bool {
         guard !isFinished else { return false }
-        stepElapsed += dt
+        guard dt.isFinite else { return false }; stepElapsed += dt
         var changed = false
         while let s = step, stepElapsed >= s.seconds - 1e-9 {
             let over = stepElapsed - s.seconds

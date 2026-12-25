@@ -11,6 +11,8 @@ public struct RiderCard: Codable, Equatable, Sendable {
     public var heightCm: Double
     public var ftp: Double
     public init(id: String, profile p: RiderProfile) { self.id = id; name = String(p.name.prefix(24)); kit = p.kit; weightKg = p.weightKg; heightCm = p.heightCm; ftp = p.ftp }
+    /// What somebody else's app says about them, made safe to use.
+    var sound: RiderCard { var p = RiderProfile(); p.name = name; p.weightKg = weightKg; p.heightCm = heightCm; p.ftp = ftp; p.kit = kit; return RiderCard(id: String(id.prefix(80)), profile: p.sound) }
 }
 
 /// Where someone is and how they are riding. Seventeen bytes, several times a second.
@@ -74,14 +76,14 @@ public struct Envelope: Codable, Sendable {
     public var why: String?
     public init(_ t: String) { self.t = t }
     public static let version = 1
-    public var data: Data { try! JSONEncoder().encode(self) }
-    public init?(_ d: Data) { guard let e = try? JSONDecoder().decode(Self.self, from: d) else { return nil }; self = e }
+    public var data: Data { (try? JSONEncoder().encode(self)) ?? Data("{\"t\":\"\"}".utf8) } // An empty kind is ignored by everyone.
+    public init?(_ d: Data) { guard var e = try? JSONDecoder().decode(Self.self, from: d) else { return nil }; e.card = e.card?.sound; e.peers = e.peers?.prefix(100).map { .init(peer: $0.peer, card: $0.card.sound) }; self = e }
 }
 
 public enum RoomCode {
     /// No 0/O, 1/I/L, or U: codes get read aloud by people who are out of breath.
     static let letters = Array("23456789ABCDEFGHJKMNPQRSTVWXYZ")
-    public static func make() -> String { var g = SystemRandomNumberGenerator(); return String((0..<6).map { _ in letters.randomElement(using: &g)! }) }
+    public static func make() -> String { var g = SystemRandomNumberGenerator(); return String((0..<6).map { _ in letters.randomElement(using: &g) ?? "A" }) }
     public static func clean(_ s: String) -> String? {
         let c = s.uppercased().filter { $0.isLetter || $0.isNumber }
         return c.count == 6 && c.allSatisfy(letters.contains) ? c : nil
