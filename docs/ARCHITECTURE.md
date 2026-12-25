@@ -50,5 +50,6 @@ It never steps back up during a ride.
 
 - `swift run -c release switchback-shot ROAD out.png at=KM hour=H cam=chase|low|high q=high` draws one picture and times it.
 - `tools/check-shaders.sh` compiles the shaders and prints errors.
+- `tools/pictures.py` takes every picture in `screenshots/` from the app itself and writes the page there. New roads get in by themselves. `tools/release.sh` refuses to make a release while the pictures belong to older code, and a test fails if a road has no picture. It needs a Mac with a screen, so it runs before a release and not on GitHub.
 - `tools/blender/build.sh` rebuilds every model and texture. The results are already in `Assets/`.
 - `SWITCHBACK_DEMO=ride|atlas|garage|after` opens a screen with a simulated trainer. Set `SWITCHBACK_HOME` to a spare folder with it.

@@ -8,6 +8,8 @@ import simd
 
 // Renders stills of a route: switchback-shot <route> <out.png> [key=value ...]
 // keys: at (km), hour, cloud, wet, haze, w, h, cam (chase|side|front|high|close|far), frames, scale
+// switchback-shot list prints every built-in road, one JSON object a line, for tools/pictures.py.
+if CommandLine.arguments.dropFirst().first == "list" { for r in RouteLibrary.all { let d: [String: Any] = ["id": r.id, "name": r.name, "blurb": r.blurb, "biome": "\(r.biome)", "km": r.length / 1000, "climb": r.ascent, "places": r.places.map { ["id": $0.id, "at": $0.at, "when": "\($0.when)"] as [String: Any] }]; print(String(decoding: try JSONSerialization.data(withJSONObject: d, options: .sortedKeys), as: UTF8.self)) }; exit(0) }
 let a = CommandLine.arguments; guard a.count >= 3 else { print("usage: switchback-shot route out.png [at=1.2 hour=9.5 cam=chase w=1600 h=900]"); exit(1) }
 var o: [String: String] = [:]; for s in a.dropFirst(3) { let p = s.split(separator: "=", maxSplits: 1); if p.count == 2 { o[String(p[0])] = String(p[1]) } }
 var U = 0.0

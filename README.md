@@ -14,6 +14,8 @@ The watts and heart rate come from the built-in simulated rider.
 | ![TV view with watts and heart rate next to the rider](docs/pictures/tv.jpg) | ![Riding by heart rate](docs/pictures/heart.jpg) |
 | ![Finding a lighthouse](docs/pictures/lighthouse.jpg) | ![The garage](docs/pictures/garage.jpg) |
 
+**[See every road and every screen](screenshots/README.md)**, starting with White Pass under the northern lights.
+
 > **Early version.** Switchback has only been ridden with a simulated trainer so far. If you try it with real gear,
 > please open an issue and say what worked. [What is and isn't tested](docs/STATUS.md)
 

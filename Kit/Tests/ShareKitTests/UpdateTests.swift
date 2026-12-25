@@ -21,6 +21,11 @@ import Foundation
         #expect(AppRelease.Source.test("http://127.0.0.1:9/x") != nil); for s in ["https://127.0.0.1/x", "http://example.com", "http://127.0.0.1.example.com/"] { #expect(AppRelease.Source.test(s) == nil) }
     }
     #if os(macOS)
+    /// Asks the real GitHub and downloads the real app: SWITCHBACK_LIVE=1 swift test --filter theRealRelease. Worth doing after every release.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SWITCHBACK_LIVE"] != nil)) func theRealRelease() async throws {
+        let r = try #require(try await AppRelease.newest(from: .gitHub)), d = FileManager.default.temporaryDirectory.appending(path: "live-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: d) }
+        let zip = try await r.fetch(into: d) { _ in }, app = try AppSwap.unpack(zip, version: r.version, id: "app.switchback.Switchback"); print("live: \(r.version) from \(r.page), notes \(r.notes.count) characters"); #expect(version(app) == r.version.description && !r.notes.contains("Unzip"))
+    }
     func run(_ a: String...) throws { let p = Process(); p.executableURL = URL(fileURLWithPath: a[0]); p.arguments = Array(a.dropFirst()); p.standardError = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; try p.run(); p.waitUntilExit(); try #require(p.terminationStatus == 0) }
     /// A tiny app, sealed the way ours is.
     func app(_ at: URL, _ version: String, id: String = "app.test", needs: String = "14.0") throws { let c = at.appending(path: "Contents"); try FileManager.default.createDirectory(at: c.appending(path: "MacOS"), withIntermediateDirectories: true); try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: c.appending(path: "MacOS/T").path)
