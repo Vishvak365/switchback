@@ -183,10 +183,10 @@ public final class RideSession {
     private var movingJoules = 0.0
     private var lapStart = 0
 
-    public init(route: Route, profile: RiderProfile, workout: Workout? = nil, settings: RideSettings = .init(), startOffset: Double = 0) {
+    public init(route: Route, profile: RiderProfile, workout: Workout? = nil, settings: RideSettings = .init(), startOffset: Double = 0, airDensity: Double? = nil) {
         let profile = profile.sound, startOffset = startOffset.held(-1e7...1e7, or: 0); self.route = route; self.profile = profile; self.settings = settings; self.startOffset = startOffset
         position = startOffset
-        physics = RidePhysics(profile: profile)
+        var p = RidePhysics(profile: profile); if let a = airDensity, (0.8...1.6).contains(a) { p.airDensity = a }; physics = p
         metrics = LiveMetrics(profile: profile)
         player = workout.map(WorkoutPlayer.init)
         mode = workout == nil ? .slope : .erg

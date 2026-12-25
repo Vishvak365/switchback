@@ -40,3 +40,24 @@ pack('ground_color', D, 6, True); pack('ground_detail', N, 6, False)
 for b in 'mf': pack(f'rider_{b}_color', [one(load(f'{S}/baked/rider_{b}_color.png'))], 5, True); pack(f'rider_{b}_mask', [one(load(f'{S}/baked/rider_{b}_mask.png'))], 6, False); pack(f'rider_{b}_normal', [one(load(f'{S}/baked/rider_{b}_normal.png'))], 5, False)
 for b in 'mf': pack(f'head_{b}_color', [one(load(f'{S}/baked/head_{b}_color.png'))], 5, True); pack(f'head_{b}_normal', [one(load(f'{S}/baked/head_{b}_normal.png'))], 5, False)
 pack('foliage_color', [load(f'{S}/baked/foliage_color.png', mode='RGBA')], 5, True, coverage=.42); pack('foliage_normal', [one(load(f'{S}/baked/foliage_normal.png'))], 6, False)
+def spread(a):
+    """Leaf colour carried outwards into the empty parts, so that no dark rim shows where a leaf ends."""
+    c, w = a[..., :3] * a[..., 3:], a[..., 3:].copy(); lv = [(c, w)]
+    while lv[-1][0].shape[0] > 2: c, w = lv[-1]; f = lambda x: (x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]) / 4; lv.append((f(c), f(w)))
+    o = lv[-1][0] / np.maximum(lv[-1][1], 1e-4)
+    for c, w in lv[-2::-1]: o = np.repeat(np.repeat(o, 2, 0), 2, 1); k = np.clip(w * 8, 0, 1); o = np.where(w > 1e-3, c / np.maximum(w, 1e-3), o) * k + o * (1 - k)
+    return np.dstack([o, a[..., 3]])
+for s in ('spring', 'summer', 'autumn', 'winter'):  # The park's leaves through the year (park_leaves.py).
+    if os.path.exists(f'{S}/baked/leaves_{s}_color_raw.png'):
+        a = np.asarray(Image.open(f'{S}/baked/leaves_{s}_color_raw.png').convert('RGBA'), np.float32) / 255; a[..., :3] = srgb(a[..., :3]); n = np.asarray(Image.open(f'{S}/baked/leaves_{s}_normal_raw.png').convert('RGBA').resize((1024, 1024), Image.BOX), np.float32) / 255; m = spread(n); m[..., 3] = 1
+        pack(f'park_leaves_{s}_color', [spread(a)], 6, True, coverage=.42); pack(f'park_leaves_{s}_normal', [m], 6, False)
+if os.path.isdir(f'{S}/cp/rbx/a'):  # People in the park (park_people.py): the clothes, then face and hair side by side, for each of them.
+    import glob; names = 'Sports_Male_04 Sports_Female_02 Male_Adult_10 Male_Adult_18 Male_Adult_05 Male_Adult_09 Male_Adult_17 Female_Adult_05 Female_Adult_07 Female_Adult_08 Female_Adult_13 Business_Male_01'.split(); L = []
+    if not ONLY or 'people_color' in ONLY:
+        for n in names:
+            g = lambda k: (glob.glob(f'{S}/cp/rbx/a/{n}/*_{k}_color.tga') or [None])[0]; pic = lambda k, w: np.asarray(Image.open(g(k)).convert('RGBA').resize((w, 1024), Image.LANCZOS), np.float32) / 255
+            b = pic('body', 1024).copy(); b[..., 3] = 1; h = np.zeros((1024, 1024, 4), np.float32); h[:, :512] = pic('head', 512); h[:, :512, 3] = 1
+            if g('opacity'): h[:, 512:] = spread(pic('opacity', 512)[:, :, :].repeat(2, 1))[:, ::2]
+            L += [b, h]
+        import json; g = open(f'{S}/cp/horse/72506539.glb', 'rb').read(); n = struct.unpack('<I', g[12:16])[0]; j = json.loads(g[20:20 + n]); v = j['bufferViews'][j['images'][0]['bufferView']]; o = 28 + n + v.get('byteOffset', 0); import io; c = np.asarray(Image.open(io.BytesIO(g[o:o + v['byteLength']])).convert('RGBA'), np.float32) / 255; c = c.copy(); c[..., 3] = 1; L.append(c)  # The carriage horse's coat (Draft Horse by BlueMesh).
+        pack('people_color', L, 8, True, coverage=.4)

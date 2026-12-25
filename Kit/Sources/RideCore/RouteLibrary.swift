@@ -139,7 +139,7 @@ public enum RouteLibrary {
     }
 
     public static func find(_ id: String) -> Route? {
-        if let r = all.first(where: { $0.id == id }) { return r }
+        if let r = all.first(where: { $0.id == id }) ?? real.first(where: { $0.id == id }) { return r }
         if id.hasPrefix("daily-"), let k = UInt64(id.dropFirst(6)) { return generated(seed: k, id: id, blurb: "Today's road. It's different tomorrow.") }
         if id.hasPrefix("gen-"), let k = UInt64(id.dropFirst(4)) { return generated(seed: k) }
         return nil

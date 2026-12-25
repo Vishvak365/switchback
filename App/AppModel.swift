@@ -6,20 +6,24 @@ import ShareKit
 import SwiftUI
 
 /// What the rider picked for the next ride.
-struct RidePlan { var route: Route; var workout: Workout?; var hour = 9.5, cloud = 0.3, wet = 0.0; var bunch = true, ghost = true }
+struct RidePlan { var route: Route; var workout: Workout?; var hour = 9.5, cloud = 0.3, wet = 0.0; var bunch = true, ghost = true; var season = Season.summer }
 struct Preferences: Codable, Equatable {
     var goalDays = 3, view = RideView.Style.chase, hour: Double? = nil, cloud = 0.3, wet = 0.0, sound = true, volume = 0.7, bunch = true, drinkEvery = 12.0, relay = "", restWeeks: [Date] = [], sensors = SensorMemory(), ride = RideSettings(), quality = "auto", friend: FriendWeek? = nil, allRoads = false, showPlaces = true, lookForUpdates = true
+    /// The day picked for each real road. What isn't picked follows the calendar and the clock, or the road's own great day.
+    struct Day: Codable, Equatable { var season: Season? = nil, hour: Double? = nil }
+    var days: [String: Day] = [:]
     struct FriendWeek: Codable, Equatable { var name: String; var week: WeekSummary }
     init() {}
-    init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decode(T.self, forKey: k) { v = x } }; g(.goalDays, &goalDays); g(.view, &view); g(.hour, &hour); g(.cloud, &cloud); g(.wet, &wet); g(.sound, &sound); g(.volume, &volume); g(.bunch, &bunch); g(.drinkEvery, &drinkEvery); g(.relay, &relay); g(.restWeeks, &restWeeks); g(.sensors, &sensors); g(.ride, &ride); g(.quality, &quality); g(.friend, &friend); g(.allRoads, &allRoads); g(.showPlaces, &showPlaces); g(.lookForUpdates, &lookForUpdates) }
+    init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decode(T.self, forKey: k) { v = x } }; g(.goalDays, &goalDays); g(.view, &view); g(.hour, &hour); g(.cloud, &cloud); g(.wet, &wet); g(.sound, &sound); g(.volume, &volume); g(.bunch, &bunch); g(.drinkEvery, &drinkEvery); g(.relay, &relay); g(.restWeeks, &restWeeks); g(.sensors, &sensors); g(.ride, &ride); g(.quality, &quality); g(.friend, &friend); g(.allRoads, &allRoads); g(.showPlaces, &showPlaces); g(.lookForUpdates, &lookForUpdates); g(.days, &days); for (k, d) in days { if let h = d.hour, !(0...24).contains(h) { days[k]?.hour = nil } } }
 }
-enum Screen: Hashable { case home, atlas, workouts, garage, history, settings }
+enum Screen: Hashable { case home, atlas, real, workouts, garage, history, settings }
 
 @MainActor @Observable final class AppModel {
     var screen = Screen.home; /// The road picked for the next ride. Nil means today's road.
     var road: Route?; var ride: RideModel?; var finished: Finished?; var showSensors = false; var problem: String?
     var profile: RiderProfile { didSet { save(profile, "profile"); hub.profile = profile; store.profile = profile } }
     var prefs: Preferences { didSet { save(prefs, "preferences") } }
+    func season(_ r: Route) -> Season { prefs.days[r.id]?.season ?? (r.greatDay ?? Season.now().season) }; func hour(_ r: Route) -> Double { prefs.days[r.id]?.hour ?? r.day(season(r)).start ?? Season.now().hour }
     private(set) var atlas = Atlas(rides: [])
     private(set) var rides: [RideRecord] = []; private(set) var ownWorkouts: [Workout] = []; private(set) var ownRoutes: [Route] = []
     let store: RideStore, hub: SensorHub, riderID: String; @ObservationIgnored let radio: BluetoothScanner; @ObservationIgnored let wired: NetworkScanner; @ObservationIgnored var simulated: SimulatedTrainer?

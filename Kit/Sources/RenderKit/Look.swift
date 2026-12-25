@@ -12,10 +12,20 @@ public struct Daylight: Equatable, Sendable {
     /// 1 is a clear mountain day; 4 is thick summer haze.
     public var haze: Double = 1
     public var wind: Double = 0.8
+    /// Where and when: degrees north, degrees the sun stands north of the equator, and the clock hour when it is highest. The island has an endless July in the Alps.
+    public var latitude = 46.0, declination = 22.5, noon = 13.0
+    /// The leaves and the snow, on roads that have seasons.
+    /// On surveyed roads x really is east. The invented island keeps the light it was drawn for.
+    private var east = -1.0
+    public var season = Season.summer { didSet { day = RealDay(season) } }
+    /// A day in a place that exists.
+    public var day = RealDay(.summer) { didSet { east = 1; latitude = day.latitude; declination = day.declination; noon = day.noon } }
     public init(hour: Double = 9.5, cloud: Double = 0.35, wet: Double = 0, haze: Double = 1, wind: Double = 0.8) { self.hour = hour; self.cloud = cloud; self.wet = wet; self.haze = haze; self.wind = wind }
+    /// A real day in the park.
+    public init(hour: Double, season: Season, cloud: Double, wet: Double, haze: Double = 1.5, wind: Double = 0.6) { self.init(hour: hour, cloud: cloud, wet: wet, haze: haze, wind: wind); defer { self.season = season } }
 
-    /// Direction to the sun in early July at 46° north. x east, y up, z south.
-    public var sun: SIMD3<Float> { let lat = 46.0 * .pi / 180, dec = 22.5 * .pi / 180, a = (hour - 13) / 24 * 2 * .pi, y = sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(a), e = -cos(dec) * sin(a), s = -(cos(lat) * sin(dec) - sin(lat) * cos(dec) * cos(a)); return simd_normalize(SIMD3(Float(-e), Float(y), Float(s))) }
+    /// Direction to the sun. x east, y up, z south.
+    public var sun: SIMD3<Float> { let lat = latitude * .pi / 180, dec = declination * .pi / 180, a = (hour - noon) / 24 * 2 * .pi, y = sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(a), e = -cos(dec) * sin(a), s = -(cos(lat) * sin(dec) - sin(lat) * cos(dec) * cos(a)); return simd_normalize(SIMD3(Float(e * east), Float(y), Float(s))) }
 
     /// Share of sunlight that gets through the air at a height in kilometres.
     static func through(height: Double, mu: Double, haze: Double) -> SIMD3<Float> {

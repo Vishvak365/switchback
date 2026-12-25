@@ -45,8 +45,8 @@ enum TextureFile {
         guard data.count > 28 else { throw RenderError.broken(name) }
         return try data.withUnsafeBytes { p in
             let f = (0..<6).map { Int(p.loadUnaligned(fromByteOffset: 4 + $0 * 4, as: UInt32.self)) }, (w, h, layers, mips, block, srgb) = (f[0], f[1], f[2], f[3], f[4], f[5] == 1), t = MTLTextureDescriptor()
-            guard (1...16384).contains(w), (1...16384).contains(h), (1...2048).contains(layers), (1...15).contains(mips), block == 5 || block == 6 else { throw RenderError.broken(name) }
-            t.pixelFormat = block == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_6x6_srgb : .astc_6x6_ldr); t.width = w; t.height = h; t.mipmapLevelCount = mips; t.textureType = layers > 1 || array ? .type2DArray : .type2D; t.arrayLength = layers; t.storageMode = .shared; t.usage = .shaderRead
+            guard (1...16384).contains(w), (1...16384).contains(h), (1...2048).contains(layers), (1...15).contains(mips), [5, 6, 8].contains(block) else { throw RenderError.broken(name) }
+            t.pixelFormat = block == 8 ? (srgb ? .astc_8x8_srgb : .astc_8x8_ldr) : block == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_6x6_srgb : .astc_6x6_ldr); t.width = w; t.height = h; t.mipmapLevelCount = mips; t.textureType = layers > 1 || array ? .type2DArray : .type2D; t.arrayLength = layers; t.storageMode = .shared; t.usage = .shaderRead
             guard let x = d.makeTexture(descriptor: t) else { throw RenderError.broken(name) }; x.label = name; var o = 28
             for l in 0..<layers { for m in 0..<mips { let a = max(1, w >> m), b = max(1, h >> m), across = (a + block - 1) / block, n = across * ((b + block - 1) / block) * 16; guard o + n <= data.count else { throw RenderError.broken(name) }; x.replace(region: MTLRegionMake2D(0, 0, a, b), mipmapLevel: m, slice: l, withBytes: p.baseAddress! + o, bytesPerRow: across * 16, bytesPerImage: n); o += n } }
             return x
@@ -64,7 +64,7 @@ final class Pipelines {
         let o = MTLCompileOptions(); o.languageVersion = .version3_1; library = try d.makeLibrary(source: files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n"), options: o); for n in Self.kernels { compute[n] = try build(n) }
     }
     /// Built while loading, when a failure can still be shown, and never in the middle of a frame.
-    private static let kernels = ["applyAO", "baseMap", "bloomDown", "bloomUp", "clampArgs", "clipHeights", "clipNormals", "cloudDome", "cullTrees", "growGrass", "macroMap", "meter", "multiLUT", "noiseVolume", "projectSH", "queryHeights", "scatterTrees", "skyDome", "ssao", "sunMap", "transmittanceLUT"]
+    private static let kernels = ["applyAO", "parkSun", "baseMap", "bloomDown", "bloomUp", "clampArgs", "clipHeights", "clipNormals", "cloudDome", "cullTrees", "growGrass", "macroMap", "meter", "multiLUT", "noiseVolume", "projectSH", "queryHeights", "scatterTrees", "skyDome", "ssao", "sunMap", "transmittanceLUT"]
     private func build(_ n: String) throws -> MTLComputePipelineState { try device.makeComputePipelineState(function: need(library.makeFunction(name: n), n)) }
     func kernel(_ n: String) -> MTLComputePipelineState { guard let p = compute[n] else { preconditionFailure("\(n) is missing from the list above") }; return p }
     func render(_ v: String, _ f: String?, color: [MTLPixelFormat], depth: MTLPixelFormat = .depth32Float) throws -> MTLRenderPipelineState { let d = MTLRenderPipelineDescriptor(); d.label = v; d.vertexFunction = library.makeFunction(name: v); d.fragmentFunction = f.flatMap { library.makeFunction(name: $0) }; for (i, c) in color.enumerated() { d.colorAttachments[i].pixelFormat = c }; d.depthAttachmentPixelFormat = depth; return try device.makeRenderPipelineState(descriptor: d) }

@@ -5,8 +5,9 @@ constant float PI = 3.14159265;
 constant int LEVELS = 9; constant float LEVEL_N = 512;
 struct Frame {
     float4x4 viewProj, viewProjFlat, prevViewProj, invViewProj; float4x4 shadow[4];
-    float4 cam, prevCam, sunDir, sunColor, look0, look1, grassTint, rockTint, size, world, wind, fog, shadowInfo, mood, place; float4 clip[10];
+    float4 cam, prevCam, sunDir, sunColor, look0, look1, grassTint, rockTint, size, world, wind, fog, shadowInfo, mood, place; float4 clip[10]; float4 city, cityMap, shift;
 };
+// city: season 0 to 3 from spring, lamps lit, snow on the ground, glow of the town at night. cityMap: corner and size of the park's own maps.
 // cam: xyz, time. look0: relief, 1/wavelength, treeline, snowline. look1: forest, dryness, rockiness, sea. size: w, h, 1/w, 1/h. world: size, bins across, seed, pads. fog: density, height falloff, base height, haze. shadowInfo: texel world sizes. mood: exposure, cloud cover, wetness, frame. wind.w: night, 0 to 1. place: volcano x, z, radius; northern lights.
 struct SH { float4 c[9]; };
 constexpr sampler smpR(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
@@ -31,6 +32,7 @@ static float3 domeDir(float2 uv) { float t = 1 - 2 * uv.y, e = sign(t) * t * t *
 struct Scene {  // Textures used while lighting anything.
     texture2d<float> sky [[id(0)]]; texture2d<float> clouds [[id(1)]]; texture2d<float> sunVis [[id(2)]]; depth2d_array<float> shadow [[id(3)]];
     texture2d_array<float> ground [[id(4)]]; texture2d_array<float> detail [[id(5)]]; texture2d_array<float> heights [[id(6)]]; texture2d_array<float> normals [[id(7)]]; texture3d<float> noise3 [[id(8)]];
+    texture2d<float> cover [[id(9)]]; texture2d<float> plots [[id(10)]]; texture2d<float> tops [[id(11)]]; texture2d<float> lamps [[id(12)]]; texture2d<float> tint [[id(13)]]; texture2d<float> wide [[id(14)]];  // The park: see 1_park.metal.
 };
 static float3 skyRadiance(constant Scene &S, float3 d, float lod) { float2 uv = domeUV(d); float3 s = S.sky.sample(smpSky, uv, level(0)).rgb; float4 c = S.clouds.sample(smpSky, uv, level(lod)); return s * c.a + c.rgb; }
 static float3 ambient(constant SH &h, float3 n) {
@@ -38,21 +40,41 @@ static float3 ambient(constant SH &h, float3 n) {
 }
 /// Skylight as an eye used to the shade sees it: still cool, no longer blue.
 static float3 shade(float3 a) { a *= float3(1.42, 1.30, 1.14); return mix(a, float3(dot(a, float3(0.2126, 0.7152, 0.0722))) * float3(1.03, 1.0, 0.95), 0.42); }
-static float cloudShadow(constant Frame &F, float3 p) { float2 q = p.xz + F.sunDir.xz / max(F.sunDir.y, 0.15) * (1900 - p.y) + F.wind.xy * F.cam.w * 3.0; float n = fbm(q / 2100.0 + 3.1, 3) * 0.9 + 0.5; return 1 - F.sunColor.w * smoothstep(1.02 - F.mood.y, 1.32 - F.mood.y, n); }
+/// An open road with cars instead of the park. Its stretches are drawn one after the other, so patterns are laid out from one origin: shift is where the middle of this one lies.
+static bool isHighway(constant Frame &F) { return abs(F.rockTint.w - 8) < 0.5 && F.place.y > 0.5; }
+/// A road with a map of its own paint, its own ground colours and the woods of a whole valley. place.z is the height of its river.
+static bool isCourse(constant Frame &F) { return F.place.z > 0.5 && isHighway(F); }
+static bool isPark(constant Frame &F) { return abs(F.rockTint.w - 8) < 0.5; }
+/// Heights in the park's maps are packed into 16 bits: metres above -50, out of 800.
+static float unpackH(float v) { return v * 800 - 50; }
+/// Light that the lamps throw on a surface that looks along n.
+static float3 lampLight(constant Frame &F, constant Scene &S, float3 p, float3 n) { if (F.city.y < 0.01) return 0; float e = S.lamps.sample(smpC, p.xz / F.world.x + 0.5, level(0)).r; return float3(1.0, 0.70, 0.40) * (e * e * 1.5 * F.city.y * (0.62 + 0.38 * n.y)); }
+static float cloudShadow(constant Frame &F, float3 p) { float2 q = p.xz + F.shift.xy + F.sunDir.xz / max(F.sunDir.y, 0.15) * (1900 - p.y) + F.wind.xy * F.cam.w * 3.0; float n = fbm(q / 2100.0 + 3.1, 3) * 0.9 + 0.5; return 1 - F.sunColor.w * smoothstep(1.02 - F.mood.y, 1.32 - F.mood.y, n); }
 /// Sunlight reaching a point given relative to the camera.
-static float sunlight(constant Frame &F, constant Scene &S, float3 rel, float3 n, float2 pix) {
-    float3 p = rel + F.cam.xyz; float2 uv = p.xz / F.world.x + 0.5; float far = 1; if (all(uv > 0) && all(uv < 1)) { float2 s = S.sunVis.sample(smpC, uv).rg; far = s.r; }
+static float sunlight(constant Frame &F, constant Scene &S, float3 rel, float3 n, float2 pix, int from = 0) {
+    float3 p = rel + F.cam.xyz; float2 uv = p.xz / F.world.x + 0.5; float far = 1; if (all(uv > 0) && all(uv < 1)) { float2 s = S.sunVis.sample(smpC, uv).rg; far = isPark(F) ? smoothstep(-2.5, 2.5, p.y - unpackH(s.r)) : s.r; }  // In town the map holds the height where the shade ends.
     float v = far * cloudShadow(F, p); if (v < 0.003) return 0;
     float ndl = saturate(dot(n, F.sunDir.xyz));
-    for (int c = 0; c < 4; c++) {
+    for (int c = from; c < 4; c++) {
         float tex = F.shadowInfo[c]; float3 q = rel + n * tex * (1.2 + 1.5 * (1 - ndl)); float4 s = F.shadow[c] * float4(q, 1); float2 t = s.xy * float2(0.5, -0.5) + 0.5;
         if (all(abs(s.xy) < 0.97) && s.z > 0 && s.z < 1) {
             float a = ign(pix, F.mood.w) * 6.2832, r = (c == 0 ? 2.0 : 1.5) / 2048.0, sum = 0; for (int i = 0; i < 6; i++) { float k = a + i * 2.39996, d = sqrt((i + 0.5) / 6.0) * r; sum += S.shadow.sample_compare(smpShadow, t + float2(cos(k), sin(k)) * d, c, s.z); }
+            if (c == 0) { // Trees are not in this box. Look 2.5 m toward the sun in the next one, past the rider's own body.
+                // From high up the next box may not reach down to here; then the one after it knows.
+                for (int b = 1; b < 4; b++) { float4 u = F.shadow[b] * float4(rel + F.sunDir.xyz * 2.5, 1); float2 w = u.xy * float2(0.5, -0.5) + 0.5; if (!(all(abs(u.xy) < 0.97) && u.z > 0 && u.z < 1)) continue; float crown = 0; for (int i = 0; i < 6; i++) { float k = a + i * 2.39996, d = sqrt((i + 0.5) / 6.0) * 2.0 / 2048.0; crown += S.shadow.sample_compare(smpShadow, w + float2(cos(k), sin(k)) * d, b, u.z); } sum *= crown / 6; break; }
+            }
             float edge = c == 3 ? smoothstep(0.80, 0.97, max(abs(s.x), abs(s.y))) : 0; return v * mix(sum / 6, 1.0, edge);
         }
     }
     return v;
 }
+/// Sun on leaves. The fine box near the rider sees through every gap between them, the next one takes a crown for the solid thing it nearly is. Leaves ask that one at any distance, so a tree keeps its light as one rides up to it, and the fine one only adds its detail.
+static float leafSun(constant Frame &F, constant Scene &S, float3 rel, float3 n, float2 pix) {
+    float whole = sunlight(F, S, rel, n, pix, 2); if (whole < 0.01) return whole;
+    float4 s = F.shadow[1] * float4(rel, 1); float near = 1 - smoothstep(0.6, 0.95, max3(abs(s.x), abs(s.y), abs(s.z * 2 - 1))); return near > 0 ? min(whole, mix(whole, sunlight(F, S, rel, n, pix, 1), near)) : whole;
+}
+/// Beyond the last shadow box trees no longer shade each other: how much of the sun a crown in a wood keeps there.
+static float farShade(constant Frame &F, float3 rel) { float4 s = F.shadow[3] * float4(rel, 1); return mix(1.0, 0.60, smoothstep(0.80, 0.97, max(abs(s.x), abs(s.y)))); }
 struct Surface { float3 albedo; float3 n; float rough; float metal; float ao; float trans; float sheen; };
 static float3 lit(constant Frame &F, constant Scene &S, constant SH &sh, Surface s, float3 rel, float sun) {
     float3 v = -normalize(rel), l = F.sunDir.xyz, h = normalize(v + l); float nl = dot(s.n, l), nv = max(dot(s.n, v), 1e-3), nh = saturate(dot(s.n, h)), vh = saturate(dot(v, h)); bool leafy = s.trans > 0.3; if (leafy) nv = max(nv, 0.25); float a = max(s.rough * s.rough, 0.004), a2 = a * a, k = a * 0.5;
@@ -61,7 +83,7 @@ static float3 lit(constant Frame &F, constant Scene &S, constant SH &sh, Surface
     if (s.sheen > 0) direct += s.sheen * pow(1 - nv, 4) * nls * s.albedo;
     float3 r = reflect(-v, s.n), env = skyRadiance(S, float3(r.x, max(r.y, 0.015), r.z), s.rough * 6); float gb = saturate(-r.y * 4 + 0.3); env = mix(env, (F.sunColor.rgb * max(l.y, 0.0) * 0.08 + ambient(sh, float3(0, 1, 0)) * 0.10) * F.grassTint.rgb, gb);
     if (s.sheen > 0) env = mix(env, shade(ambient(sh, normalize(r * 0.4 + s.n))) / PI, smoothstep(0.50, 0.75, s.rough));  // Cloth scatters: no horizon shows in it.
-    if (s.trans > 0.3) env *= 0.22 * s.ao; float3 fe = f0 + (max(float3(1 - s.rough), f0) - f0) * pow(1 - nv, 5); return direct * F.sunColor.rgb * sun + (leafy ? 0.35 + 0.65 * s.ao : s.ao) * (dif * shade(ambient(sh, s.n)) + env * fe * (1 - 0.6 * s.rough));
+    if (s.trans > 0.3) env *= 0.22 * s.ao; float3 fe = f0 + (max(float3(1 - s.rough), f0) - f0) * pow(1 - nv, 5); return direct * F.sunColor.rgb * sun + (isPark(F) ? dif * (lampLight(F, S, rel + F.cam.xyz, s.n) * (leafy ? 0.5 : 1.0) + F.city.w * float3(1.0, 0.80, 0.62) * s.ao) : float3(0)) + (leafy ? 0.35 + 0.65 * s.ao : s.ao) * (dif * shade(ambient(sh, s.n)) + env * fe * (1 - 0.6 * s.rough));
 }
 /// Air between the eye and a point: haze that thins with height, tinted by the sky behind.
 static float3 aerial(constant Frame &F, constant Scene &S, float3 c, float3 rel) {

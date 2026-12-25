@@ -25,5 +25,8 @@
   "river-and-ridge": {"at": 24, "hour": 19.9, "cloud": 0.3, "bunch": 1},
   "hundred-hedges": {"place": "hedges-ruin", "hour": 17.2, "cloud": 0.35},
   "blackwood": {"place": "blackwood-tower", "hour": 8.0, "cloud": 0.3},
-  "sawmill-road": {"place": "sawmill-barn", "hour": 9.0, "cloud": 0.3}
+  "sawmill-road": {"place": "sawmill-barn", "hour": 9.0, "cloud": 0.3},
+  "central-park": {"at": 9.08, "cam": "low", "cloud": 0.3},
+  "nine-w": {"at": 18.2, "cam": "low", "cloud": 0.3, "bunch": 2},
+  "chattanooga": {"at": 43.5, "cloud": 0.3, "bunch": 1}
 }

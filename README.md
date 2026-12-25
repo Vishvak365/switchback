@@ -14,6 +14,24 @@ The watts and heart rate come from the built-in simulated rider.
 | ![TV view with watts and heart rate next to the rider](docs/pictures/tv.jpg) | ![Riding by heart rate](docs/pictures/heart.jpg) |
 | ![Finding a lighthouse](docs/pictures/lighthouse.jpg) | ![The garage](docs/pictures/garage.jpg) |
 
+![Central Park in autumn](screenshots/roads/central-park-autumn.jpg)
+
+**New: Central Park, measured.** The full 9.8 km loop, with Cat Hill and Harlem Hill. The road, the hills and the trees come from a
+laser survey and city maps, so the climbs and the distance match the real ones. Pick a season and drag the sun to any hour, snow included.
+
+![9W in autumn](screenshots/roads/nine-w-autumn.jpg)
+
+**Also new: 9W to Nyack.** The ride New York goes out for on Saturday: 65 km there and back, from the car park beside the George Washington
+Bridge along 9W, through Piermont and Nyack to Nyack Beach, with 600 m of climbing, cars, group rides and the Hudson on your right. Laid out from two laser surveys and OpenStreetMap.
+
+![Chattanooga Half on race morning](screenshots/roads/chattanooga-spring.jpg)
+
+**[Watch how the Chattanooga course was made](trailer/chattanooga-phone.mp4)** (65 seconds, sound on).
+
+**And a race course: Chattanooga Half.** The 91.5 km bike leg of the half-distance triathlon in May, arch to arch: along the river, out through St. Elmo, down the valley under
+Lookout Mountain, up Andrews Lane and home through Chickamauga. Every bend, hill and painted line is measured. In spring it is race morning, with crowds, cones, aid stations and
+two thousand simulated athletes. On other days it is an ordinary road with cars.
+
 **[See every road and every screen](screenshots/README.md)**, starting with White Pass under the northern lights.
 
 > **Early version.** Switchback has only been ridden with a simulated trainer so far. If you try it with real gear,

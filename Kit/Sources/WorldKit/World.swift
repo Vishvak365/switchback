@@ -34,6 +34,7 @@ public struct BiomeLook: Sendable {
         case .forest: return .init(relief: 420, wavelength: 3600, treeline: 5000, snowline: 9000, forest: 0.72, dryness: 0.05, rockiness: 0.15, grassTint: [0.8, 1.0, 0.7], rockTint: [0.9, 0.92, 0.88], species: [0.55, 0.15, 0.30], sea: nil, lake: lo - 14)
         case .farmland: return .init(relief: 210, wavelength: 4600, treeline: 5000, snowline: 9000, forest: 0.24, dryness: 0.2, rockiness: 0.05, grassTint: [0.95, 1.0, 0.72], rockTint: [1, 0.97, 0.9], species: [0.05, 0.05, 0.90], sea: nil, character: 1)
         case .desert: return .init(relief: 760, wavelength: 5200, treeline: -1000, snowline: 9000, forest: 0, dryness: 1, rockiness: 1, grassTint: [1.15, 0.92, 0.6], rockTint: [1.62, 0.84, 0.56], species: [0, 0, 1], sea: nil, character: 2)
+        case .park: return .init(relief: 1, wavelength: 4000, treeline: 5000, snowline: 9000, forest: 0, dryness: 0, rockiness: 0, grassTint: [1, 1, 1], rockTint: [1, 1, 1], species: [0, 0, 1], sea: nil, character: 8)
         case .coast: return .init(relief: 460, wavelength: 3600, treeline: 5000, snowline: 9000, forest: 0.42, dryness: 0.4, rockiness: 0.45, grassTint: [1.0, 1.0, 0.75], rockTint: [1.1, 1.04, 0.95], species: [0.55, 0, 0.45], sea: lo - 9)
         }
     }

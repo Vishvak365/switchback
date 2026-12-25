@@ -28,6 +28,34 @@ Snowfields, still air and a steady climb to the lake.
 | ![River and Ridge](roads/river-and-ridge.jpg)<br>**River and Ridge** · 30.0 km, 432 m of climbing<br>Rolling valley miles with one real climb over the ridge. Good 70.3 practice. | ![Hundred Hedges](roads/hundred-hedges.jpg)<br>**Hundred Hedges** · 14.0 km, 144 m of climbing<br>Lanes that turn at every field, and a small hill whenever you relax. |
 | ![Blackwood Rollers](roads/blackwood.jpg)<br>**Blackwood Rollers** · 16.4 km, 310 m of climbing<br>Quiet forest road that never stays flat for long. | ![Sawmill Road](roads/sawmill-road.jpg)<br>**Sawmill Road** · 11.0 km, 0 m of climbing<br>Down the old timber road, following the river out of the trees. |
 
+## Real roads
+
+Surveyed roads that exist, with their own seasons and their own sun.
+
+**Central Park Loop** · 9.8 km, 103 m of climbing\
+The whole Park Drive, counter-clockwise from Columbus Circle: Cat Hill, Harlem Hill and the Three Sisters, laid out from a laser survey of the park.
+
+| | |
+| :---: | :---: |
+| ![Central Park Loop, spring](roads/central-park-spring.jpg)<br>Spring | ![Central Park Loop, summer](roads/central-park-summer.jpg)<br>Summer |
+| ![Central Park Loop, autumn](roads/central-park-autumn.jpg)<br>Autumn | ![Central Park Loop, winter](roads/central-park-winter.jpg)<br>Winter |
+
+**9W to Nyack** · 65.4 km, 603 m of climbing\
+Out from the car park at the George Washington Bridge, up 9W along the Palisades, through Piermont and Nyack to the beach at the end of the road, and back.
+
+| | |
+| :---: | :---: |
+| ![9W to Nyack, spring](roads/nine-w-spring.jpg)<br>Spring | ![9W to Nyack, summer](roads/nine-w-summer.jpg)<br>Summer |
+| ![9W to Nyack, autumn](roads/nine-w-autumn.jpg)<br>Autumn | ![9W to Nyack, winter](roads/nine-w-winter.jpg)<br>Winter |
+
+**Chattanooga Half** · 91.5 km, 746 m of climbing\
+The bike course of the half-distance triathlon in May, arch to arch: along the river, out through St. Elmo, down the valley under Lookout Mountain, up Andrews Lane, over Hog Jowl Road and home through Chickamauga.
+
+| | |
+| :---: | :---: |
+| ![Chattanooga Half, spring](roads/chattanooga-spring.jpg)<br>Spring | ![Chattanooga Half, summer](roads/chattanooga-summer.jpg)<br>Summer |
+| ![Chattanooga Half, autumn](roads/chattanooga-autumn.jpg)<br>Autumn | ![Chattanooga Half, winter](roads/chattanooga-winter.jpg)<br>Winter |
+
 ## The app
 
 | | |
@@ -35,7 +63,8 @@ Snowfields, still air and a steady climb to the lake.
 | ![Riding by heart rate](app/ride.jpg)<br>**Riding by heart rate**<br>The app moves the watts to keep your heart where it should be. | ![The TV view](app/tv.jpg)<br>**The TV view**<br>Cameras cut like a race broadcast, with the numbers on the rider. |
 | ![Finding places](app/found.jpg)<br>**Finding places**<br>Every road hides a few. Some only show at dawn, at night or in the rain. | ![Riding with a friend](app/group.jpg)<br>**Riding with a friend**<br>Same road, same workout, each at your own watts. |
 | ![Start in one click](app/home.jpg)<br>**Start in one click**<br>Say how long and how hard. Every day also brings a new road. | ![The island](app/atlas.jpg)<br>**The island**<br>The map draws itself as you ride. |
-| ![Workouts](app/workouts.jpg)<br>**Workouts**<br>By watts or by heart rate. Build your own, or import ZWO, ERG and MRC files. | ![The garage](app/garage.jpg)<br>**The garage**<br>Five bikes, and kit for both riders. |
-| ![After the ride](app/after.jpg)<br>**After the ride**<br>Your road as a relief model, with your power painted on it. | ![Your rides](app/history.jpg)<br>**Your rides**<br>Every ride is written to your own disk, second by second. |
+| ![Workouts](app/workouts.jpg)<br>**Workouts**<br>By watts or by heart rate. Build your own, or import ZWO, ERG and MRC files. | ![Real roads](app/real.jpg)<br>**Real roads**<br>Central Park, 9W and a race course in Chattanooga, measured. Pick the season and drag the sun to the hour you want. |
+| ![The garage](app/garage.jpg)<br>**The garage**<br>Five bikes, and kit for both riders. | ![After the ride](app/after.jpg)<br>**After the ride**<br>Your road as a relief model, with your power painted on it. |
+| ![Your rides](app/history.jpg)<br>**Your rides**<br>Every ride is written to your own disk, second by second. |  |
 
 Pictures taken from version 0.1.1 by `tools/pictures.py`. The riders and numbers are simulated.

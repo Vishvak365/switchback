@@ -2,12 +2,14 @@ import Foundation
 import simd
 
 public enum Biome: String, Codable, CaseIterable, Sendable {
-    case alpine, coast, forest, desert, farmland, winter, fjord, highland, autumn, volcanic, blossom
+    case alpine, coast, forest, desert, farmland, winter, fjord, highland, autumn, volcanic, blossom, park
+    /// The invented landscapes, any of which can carry a new road. The park is a real place, so it is not one of them.
+    public static let allCases: [Biome] = [.alpine, .coast, .forest, .desert, .farmland, .winter, .fjord, .highland, .autumn, .volcanic, .blossom]
     public var title: String {
         switch self {
         case .alpine: "Alpine"; case .coast: "Coast"; case .forest: "Forest"
         case .desert: "Desert"; case .farmland: "Farmland"; case .winter: "Winter"
-        case .fjord: "Fjord"; case .highland: "Highland"; case .autumn: "Autumn"; case .volcanic: "Volcano"; case .blossom: "Blossom"
+        case .fjord: "Fjord"; case .highland: "Highland"; case .autumn: "Autumn"; case .volcanic: "Volcano"; case .blossom: "Blossom"; case .park: "City park"
         }
     }
 }
@@ -43,7 +45,9 @@ public struct Segment: Codable, Equatable, Identifiable, Sendable {
 
 /// Something worth stopping for beside a road. Riding past it finds it.
 public struct Place: Codable, Equatable, Identifiable, Sendable {
-    public enum Kind: String, Codable, CaseIterable, Sendable { case lighthouse, windmill, ruin, chapel, stones, torii, pagoda, cross, lookout, balloon, boat, rockarch, windpump, barn, observatory, turbine }
+    public enum Kind: String, Codable, CaseIterable, Sendable { case lighthouse, windmill, ruin, chapel, stones, torii, pagoda, cross, lookout, balloon, boat, rockarch, windpump, barn, observatory, turbine
+        /// Part of a real place. It is already in the world, so nothing is built for it.
+        case landmark }
     /// Some places only show themselves at the right moment.
     public enum When: String, Codable, Sendable { case any, dawn, dusk, night, rain
         public func matches(hour: Double, wet: Double) -> Bool { switch self { case .any: true; case .dawn: hour >= 4.5 && hour < 8; case .dusk: hour >= 18 && hour < 21; case .night: hour >= 21 || hour < 4.5; case .rain: wet > 0.35 } }

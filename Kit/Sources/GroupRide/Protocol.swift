@@ -57,7 +57,9 @@ public struct RoomPlan: Codable, Equatable, Sendable {
     /// Relay clock, ms. Everyone starts at the same moment.
     public var startAt: Double?
     public var rules: String
-    public init(routeID: String? = nil, routeFile: Data? = nil, workout: Workout? = nil, startAt: Double? = nil, rules: String = "together") { self.routeID = routeID; self.routeFile = routeFile; self.workout = workout; self.startAt = startAt; self.rules = rules }
+    /// Real roads have seasons and hours, and friends should see the same day.
+    public var season: String?, hour: Double?
+    public init(routeID: String? = nil, routeFile: Data? = nil, workout: Workout? = nil, startAt: Double? = nil, rules: String = "together", season: String? = nil, hour: Double? = nil) { self.season = season; self.hour = hour; self.routeID = routeID; self.routeFile = routeFile; self.workout = workout; self.startAt = startAt; self.rules = rules }
 }
 
 /// JSON messages. Unknown kinds are ignored, so old and new versions can ride together.
