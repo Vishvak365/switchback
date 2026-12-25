@@ -1,0 +1,47 @@
+import Foundation
+import ImageIO
+import Metal
+import RenderKit
+import RideCore
+import UniformTypeIdentifiers
+import simd
+
+// Renders stills of a route: switchback-shot <route> <out.png> [key=value ...]
+// keys: at (km), hour, cloud, wet, haze, w, h, cam (chase|side|front|high|close|far), frames, scale
+let a = CommandLine.arguments; guard a.count >= 3 else { print("usage: switchback-shot route out.png [at=1.2 hour=9.5 cam=chase w=1600 h=900]"); exit(1) }
+var o: [String: String] = [:]; for s in a.dropFirst(3) { let p = s.split(separator: "=", maxSplits: 1); if p.count == 2 { o[String(p[0])] = String(p[1]) } }
+var U = 0.0
+/// A number, or "from>to" for one that changes over a film, eased at both ends ("from>>to" runs evenly).
+func num(_ k: String, _ d: Double) -> Double { guard let v = o[k] else { return d }; let q = v.split(separator: ">").compactMap { Double($0) }; guard q.count == 2 else { return q.first ?? d }; return q[0] + (q[1] - q[0]) * (v.contains(">>") ? U : U * U * (3 - 2 * U)) }
+// movie=<file>: writes raw BGRA frames there for an encoder. secs=<n> sets its length, warm=<n> frames are drawn first and thrown away.
+let movie = o["movie"].map { FileHandle(forWritingAtPath: $0) ?? { FileManager.default.createFile(atPath: $0, contents: nil); return FileHandle(forWritingAtPath: $0)! }($0) }, warm = movie == nil ? 0 : Int(num("warm", 40))
+let W = Int(num("w", 1600)), H = Int(num("h", 900)), route = RouteLibrary.find(a[1]) ?? RouteLibrary.find("col-de-la-borne")!, dev = MTLCreateSystemDefaultDevice()!
+Renderer.jitterSign = [Float(num("jx", 1)), Float(num("jy", 1))]
+var q = Quality.still; q.scale = num("scale", 0.75); if let k = o["q"] { q = k == "balanced" ? .balanced : k == "light" ? .light : k == "least" ? .least : .high }
+let r = try Renderer(device: dev, quality: q), t0 = Date(); try r.load(route); print("world \(String(format: "%.2f", Date().timeIntervalSince(t0))) s, trees \(r.trees)")
+let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false); td.usage = [.renderTarget, .shaderRead]; td.storageMode = .shared; let out = dev.makeTexture(descriptor: td)!
+let speed = num("speed", 8), n = movie == nil ? Int(num("frames", 48)) : Int(num("secs", 3) * 60) + warm; var ms: [Double] = []
+var kit = KitStyle(); if let j = o["kit"], var all = try JSONSerialization.jsonObject(with: JSONEncoder().encode(kit)) as? [String: Any], let some = try JSONSerialization.jsonObject(with: Data(j.utf8)) as? [String: Any] { all.merge(some) { $1 }; kit = try JSONDecoder().decode(KitStyle.self, from: JSONSerialization.data(withJSONObject: all)) }; var look = RiderLook(kit); look.sweat = num("sweat", 0); look.wet = num("wet", 0); look.dirt = num("dirt", 0)
+// cam=place place=<id>: a picture of something to find, from where it looks best.
+let placeID = o["place"], here = placeID.flatMap { id in route.places.first { $0.id == id } }, atM = here.map { max(20, $0.at * route.length - ($0.away == 0 ? 26 : 10)) } ?? num("at", 1.2) * 1000
+if o["cam"] == "water" { for k in 0..<40 { let s = (Double(k) + 0.5) / 40 * route.length, c = r.local(route.position(along: s)), t = route.tangent(along: s), n = simd_normalize(SIMD3(-t.z, 0, t.x)); for g in [1.0, -1] { if let d = stride(from: 30.0, to: 600, by: 10).first(where: { let q = c + n * g * $0; return r.surface(x: q.x, z: q.z) <= r.waterLevel + 0.01 && r.surface(x: q.x + n.x * g * 30, z: q.z + n.z * g * 30) <= r.waterLevel + 0.01 }) { print(String(format: "%.3f", s / route.length), Int(g * d), terminator: "; ") } } }; exit(0) }
+if let p = here, r.site(p.id) == nil { print("NOT PLACED \(p.id)"); exit(2) }
+/// bunch=<n>: company on the road, each with their own kit and rhythm.
+func crowd(_ me: RiderPose, _ s: Double, _ t: Double) -> [RiderPose] { let k = Int(num("bunch", 0)); if o["empty"] != nil { return [] }; return [me] + (0..<k).map { j in let gap = [3.4, -4.2, 7.6, 10.8][j % 4] + 0.5 * sin(t * 0.3 + Double(j)), lane = [0.7, 1.0, 1.9, 1.2][j % 4], q = s + gap, tan = route.tangent(along: q), f = simd_normalize(SIMD3(tan.x, 0, tan.z)), rt = SIMD3(-f.z, 0, f.x); var z = me; z.id = 50 + j; z.position = r.local(route.position(along: q)) + rt * lane - [0, lane * 0.015, 0]; z.yaw = atan2(-f.x, -f.z); z.pitch = atan(route.grade(along: q)); z.crank = t * (8.8 + Double(j) * 0.35) + Double(j) * 1.7; z.time = t + Double(j) * 3; var c = KitStyle(); c.jersey = [0xC9472E, 0x3B6E8F, 0x4F8A5B, 0xF1EEE7][j % 4]; c.accent = [0xF2EFE6, 0x1B2A33, 0x20312A, 0x293A54][j % 4]; c.pattern = [.solid, .hoops, .fade, .solid][j % 4]; c.bikeKind = [.climber, .steel, .aero, .climber][j % 4]; c.femaleBody = j % 2 == 0; c.ponytail = c.femaleBody; c.skin = [0xC08A6B, 0x8B5E45, 0xD3A184, 0x7A4F3A][j % 4]; c.bike = c.accent; z.style = RiderLook(c); return z } }
+for i in 0..<n {
+    U = min(max(Double(i - warm) / Double(max(n - warm - 1, 1)), 0), 1); let day = Daylight(hour: num("hour", 9.5), cloud: num("cloud", 0.35), wet: num("wet", 0), haze: num("haze", 1))
+    let t = Double(i - warm) / 60, s = atM + t * speed, side = 1.6, tan = route.tangent(along: s), f = simd_normalize(SIMD3(tan.x, 0, tan.z)), right = SIMD3(-f.z, 0, f.x), p = r.local(route.position(along: s)) + right * side - [0, side * 0.015, 0]
+    let k = -Double(route.curvature(along: s)); var me = RiderPose(id: 1, position: p, yaw: atan2(-f.x, -f.z), pitch: atan(route.grade(along: s)), lean: atan(speed * speed * k / 9.81), crank: t * num("spin", 9.4) + num("crank", 0), wheel: s / 0.34, style: look); me.time = t; me.stand = num("stand", 0); me.speed = speed; me.drops = num("drops", 0); me.tops = num("tops", 0); me.aero = num("aero", 0); me.drink = num("drink", 0); me.wave = num("wave", 0); me.fatigue = num("fatigue", 0); me.effort = num("effort", 0.5); me.tuck = num("tuck", 0); me.coast = num("coast", 0); me.rest = num("rest", 0); me.brake = num("brake", 0); me.steer = num("steer", 0); if o["roll"] != nil { me.lean = num("roll", 0) }; me.look = num("look", 0); me.breath = t * 0.5
+    var eye = p, at = p, fov = 50.0
+    switch o["cam"] ?? "chase" { case "side": eye += right * 3.6 + [0, 1.1, 0] + f * 0.3; at += [0, 0.85, 0]; fov = 40; case "front": eye += f * 4.6 + right * 1.5 + [0, 1.25, 0]; at += [0, 0.95, 0]; fov = 38; case "close": eye += right * 1.3 - f * 1.4 + [0, 1.55, 0]; at += [0, 1.05, 0] + f * 0.2; fov = 42; case "high": eye += -f * 60 + right * 35 + [0, 45, 0]; at += f * 40; case "low": eye += -f * 14 + right * 3.4 + [0, 3.2, 0]; at += f * 45 - right * 3 + [0, 5.5, 0]; fov = 40; case "far": eye += [0, 260, 0] - f * 500; at += f * 600; case "hub": eye += right * 1.4 - f * 0.9 + [0, 0.7, 0]; at += [0, 0.45, 0]; case "free": let b = o["stay"] == nil ? p : r.local(route.position(along: atM)), bt = route.tangent(along: o["stay"] == nil ? s : atM), bf = simd_normalize(SIMD3(bt.x, 0, bt.z)), br = SIMD3(-bf.z, 0, bf.x); eye = b + br * num("er", 3) + bf * num("ef", -6) + [0, num("eu", 2), 0]; at = (o["track"] == nil ? b : p) + br * num("tr", 0) + bf * num("tf", 6) + [0, num("tu", 1), 0]
+    default: eye += -f * 4.6 + right * 0.55 + [0, 1.95, 0]; at += f * 4 + [0, 1.12, 0]; fov = 52 }
+    if let p = here, let x = r.site(p.id) {
+        let tall: [String: (Double, Double)] = ["lighthouse": (22, 50), "windmill": (14, 34), "ruin": (10, 27), "chapel": (15, 32), "stones": (3, 22), "torii": (9, 24), "pagoda": (22, 48), "cross": (6, 13), "lookout": (15, 34), "balloon": (17, 58), "boat": (10, 26), "rockarch": (15, 44), "windpump": (11, 25), "barn": (11, 32), "observatory": (10, 28), "turbine": (74, 120)]; let (h, d) = tall[p.kind.rawValue]!
+        var v = r.local(route.position(along: p.at * (route.length - 1))) - x.position; v.y = 0; if p.away == 0 { v = -f }; v = simd_normalize(v); let turn = num("turn", p.away == 0 ? 0.22 : 0.55), q = SIMD3(v.x * cos(turn) - v.z * sin(turn), 0, v.x * sin(turn) + v.z * cos(turn)); eye = x.position + q * d; eye.y = max(r.surface(x: eye.x, z: eye.z) + num("up", 3), p.kind == .balloon ? x.position.y - 6 : -1e9); at = x.position + [0, h * (p.kind == .turbine ? 0.5 : 0.42), 0]; fov = 42
+    }
+    eye.y = max(eye.y, r.groundHeight(x: eye.x, z: eye.z) + 0.5); var c = Camera(position: eye, target: at, fov: num("fov", fov)); c.tilt = num("tilt", 0); var sf = SceneFrame(camera: c, riders: crowd(me, s, t), daylight: day, time: 100 + t, dt: 1 / 60.0, focus: p); sf.showAll = true; sf.motionBlur = num("blur", 0.5); r.draw(sf, to: out, wait: true); ms.append(r.gpuMilliseconds)
+    if let movie, i >= warm { var b = Data(count: W * H * 4); b.withUnsafeMutableBytes { out.getBytes($0.baseAddress!, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0) }; try movie.write(contentsOf: b) }
+}
+var px = [UInt8](repeating: 0, count: W * H * 4); out.getBytes(&px, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0)
+let cg = CGContext(data: &px, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)!.makeImage()!, url = URL(fileURLWithPath: a[2]) as CFURL
+let type = a[2].hasSuffix("jpg") ? UTType.jpeg : UTType.png; let dst = CGImageDestinationCreateWithURL(url, type.identifier as CFString, 1, nil)!; CGImageDestinationAddImage(dst, cg, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary); CGImageDestinationFinalize(dst); print("gpu \(String(format: "%.1f", ms.suffix(20).reduce(0, +) / Double(min(20, ms.count)))) ms/frame")

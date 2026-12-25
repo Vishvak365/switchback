@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+node_modules/
+.wrangler/
+__pycache__/
+# Private planning notes
+docs/DIRECTION.md
+docs/decisions/
+# Too big for GitHub
+trailer/*-1080p.mp4
+trailer/*-1440p.mp4
