@@ -8,13 +8,13 @@ import SwiftUI
 /// What the rider picked for the next ride.
 struct RidePlan { var route: Route; var workout: Workout?; var hour = 9.5, cloud = 0.3, wet = 0.0; var bunch = true, ghost = true; var season = Season.summer }
 struct Preferences: Codable, Equatable {
-    var goalDays = 3, view = RideView.Style.chase, hour: Double? = nil, cloud = 0.3, wet = 0.0, sound = true, volume = 0.7, bunch = true, drinkEvery = 12.0, relay = "", restWeeks: [Date] = [], sensors = SensorMemory(), ride = RideSettings(), quality = "auto", friend: FriendWeek? = nil, allRoads = false, showPlaces = true, lookForUpdates = true
+    var goalDays = 3, view = RideView.Style.chase, hour: Double? = nil, cloud = 0.3, wet = 0.0, sound = true, volume = 0.7, bikeSound = 0.7, worldSound = 0.7, bunch = true, drinkEvery = 12.0, relay = "", restWeeks: [Date] = [], sensors = SensorMemory(), ride = RideSettings(), quality = "auto", friend: FriendWeek? = nil, allRoads = false, showPlaces = true, lookForUpdates = true
     /// The day picked for each real road. What isn't picked follows the calendar and the clock, or the road's own great day.
     struct Day: Codable, Equatable { var season: Season? = nil, hour: Double? = nil }
     var days: [String: Day] = [:]
     struct FriendWeek: Codable, Equatable { var name: String; var week: WeekSummary }
     init() {}
-    init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decode(T.self, forKey: k) { v = x } }; g(.goalDays, &goalDays); g(.view, &view); g(.hour, &hour); g(.cloud, &cloud); g(.wet, &wet); g(.sound, &sound); g(.volume, &volume); g(.bunch, &bunch); g(.drinkEvery, &drinkEvery); g(.relay, &relay); g(.restWeeks, &restWeeks); g(.sensors, &sensors); g(.ride, &ride); g(.quality, &quality); g(.friend, &friend); g(.allRoads, &allRoads); g(.showPlaces, &showPlaces); g(.lookForUpdates, &lookForUpdates); g(.days, &days); for (k, d) in days { if let h = d.hour, !(0...24).contains(h) { days[k]?.hour = nil } } }
+    init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decode(T.self, forKey: k) { v = x } }; g(.goalDays, &goalDays); g(.view, &view); g(.hour, &hour); g(.cloud, &cloud); g(.wet, &wet); g(.sound, &sound); g(.volume, &volume); g(.bikeSound, &bikeSound); g(.worldSound, &worldSound); g(.bunch, &bunch); g(.drinkEvery, &drinkEvery); g(.relay, &relay); g(.restWeeks, &restWeeks); g(.sensors, &sensors); g(.ride, &ride); g(.quality, &quality); g(.friend, &friend); g(.allRoads, &allRoads); g(.showPlaces, &showPlaces); g(.lookForUpdates, &lookForUpdates); g(.days, &days); for (k, d) in days { if let h = d.hour, !(0...24).contains(h) { days[k]?.hour = nil } } }
 }
 enum Screen: Hashable { case home, atlas, real, workouts, garage, history, settings }
 
@@ -49,7 +49,7 @@ enum Screen: Hashable { case home, atlas, real, workouts, garage, history, setti
         if !words.isEmpty { let all = words.joined(separator: "\n\n"); Task { @MainActor [weak self] in try? await Task.sleep(for: .seconds(1)); guard let self else { return }; self.problem = [all, self.problem].compactMap { $0 }.joined(separator: "\n\n") } } // Said once there is a window to say it in.
         reload(); Task { [store] in try? await Task.sleep(for: .seconds(8)); store.startWorked() }
         #if os(macOS)
-        Keeper.app = self
+        Keeper.app = self; if ProcessInfo.processInfo.environment["SWITCHBACK_LISTEN"] != nil { Task { Film.listen(self) } }
         #endif
         if ProcessInfo.processInfo.environment["SWITCHBACK_DEMO"] == nil { radio.isScanning = true; wired.start() }
     }

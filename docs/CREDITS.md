@@ -24,8 +24,14 @@ Models of the bikes, helmets, trees, buildings and landmarks were made for this 
 | The mountains far from it | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), from US Geological Survey data | Public domain |
 | The buildings and street trees around the park | [NYC Open Data](https://opendata.cityofnewyork.us) | Free to use |
 | Lettering on the race banners | [Google Fonts](https://fonts.google.com): Abril Fatface, Anton, Bangers, Chango, Lilita One, Monoton, Rye, Shrikhand, Titan One | SIL Open Font License 1.1 (only pictures of the letters are in the app) |
+| Music in the trailer | Pyotr Tchaikovsky, Symphony No. 6, third movement, recorded for [Musopen](https://archive.org/details/MusopenCollectionAsFlac) | Public domain |
 | Music in the Chattanooga film | Edvard Grieg, "In the Hall of the Mountain King", recorded for [Musopen](https://archive.org/details/MusopenCollectionAsFlac) | Public domain |
-| Sound | Computed live in `App/Sound.swift`, no recordings | MIT |
+| The sound of the bikes, tyres, wind, rain and cars | Computed live in `Kit/Sources/SoundKit`, no recordings. The freehubs were tuned by comparing measurements with [a recording of a Campagnolo hub](https://commons.wikimedia.org/wiki/File:Roue_libre_Campagnolo.oga), which is not in the app | MIT |
+| Birds, elk, frogs, wind in the trees and thunder | Field recordings from the [US National Park Service](https://www.nps.gov/subjects/sound/gallery.htm), mostly Yellowstone, Grand Teton and Yosemite, cut by `tools/sounds.py` | Public domain |
+| Blackbirds | Wikimedia Commons: [Oona Räisänen](https://commons.wikimedia.org/wiki/File:Turdus_merula_2.ogg), [tinga](https://commons.wikimedia.org/wiki/File:Common_blackbird_singing_denoised.flac) | Public domain, CC0 |
+| Sheep and the pebble beach | earthcalling: [field](https://commons.wikimedia.org/wiki/File:Corner_of_a_sheep_field_in_summer.ogg), [sheep](https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg), [beach](https://commons.wikimedia.org/wiki/File:On_a_pebble_beach.ogg) | Public domain |
+| Crickets, cicadas and a stream | [hc](https://commons.wikimedia.org/wiki/File:Country_night_noise.ogg), [Ngguls](https://commons.wikimedia.org/wiki/File:%E8%9D%89%E9%B8%A3.ogg), [jackthemurray](https://commons.wikimedia.org/wiki/File:433589_jackthemurray_stream-river-water-up-close.wav) | Public domain, CC0 |
+| Crowds | [unfa](https://commons.wikimedia.org/wiki/File:211146_unfa_another-crowd.flac), [eguobyte](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav), [SBssa](https://commons.wikimedia.org/wiki/File:442697-SBssa-Crowd_Talking_003.wav) | CC0 |
 
 Behaviour of SRAM AXS over Bluetooth was learned from public notes: r0adkll/cassette, tarekrached/esphome-sram-axs and
 forcash2019.github.io. Heart rate control follows published work by Hunt and colleagues on heart rate models for exercise.

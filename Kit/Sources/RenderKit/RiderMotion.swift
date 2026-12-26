@@ -15,6 +15,8 @@ public struct RiderMotion: Sendable {
     private var crank: Double, wheel = 0.0, breath = 0.0, effort = 0.4, coast = 0.0, stand = 0.0, tuck = 0.0, drops = 0.0, tops = 0.0, aero = 0.0, look = 0.0, lean = 0.0, steer = 0.0, nod = 0.0, heart = 0.35
     private var hands = Hands.hoods, handsFor = 0.0, surge = 0.0, standLeft = 0.0, sat = 0.0, drinkAt: Double?, waveAt: Double?, glanceAt = 30.0, glance = 0.0, glanceSide = 1.0, clock = 0.0, rng: UInt64
     /// `seed` gives each rider their own habits and pedal phase.
+    /// Where the pedals are, in radians. For the ears.
+    public var pedals: Double { crank }
     public init(seed: UInt64 = 1) { rng = seed &* 0x9E3779B97F4A7C15 | 1; crank = 0; crank = random() * 2 * .pi; breath = random(); glanceAt = 20 + 40 * random() }
     private mutating func random() -> Double { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return Double(rng % 1_000_000) / 1_000_000 }
     /// The rider reaches for the bottle. The app calls this when it is time to drink, so the reminder is the rider doing it.

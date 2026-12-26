@@ -1,4 +1,5 @@
 import AVFoundation
+import Metal
 import RideCore
 import SensorKit
 import SwiftUI
@@ -41,12 +42,19 @@ struct FilmScript: Decodable {
         guard current == nil, let p = ProcessInfo.processInfo.environment["SWITCHBACK_FILM"] else { return false }
         do { let s = try JSONDecoder().decode(FilmScript.self, from: Data(contentsOf: URL(fileURLWithPath: p))); let f = Film(app, s); current = f; Task { await f.shoot() } } catch { say("script: \(error)"); NSApp.terminate(nil) }; return true
     }
+    /// A ride without a window, to check what is heard: SWITCHBACK_LISTEN="route metres hour season wet bike seconds out.caf". The road is drawn where nobody sees it, and the sound goes to the file instead of the loudspeaker.
+    static func listen(_ app: AppModel) {
+        guard let q = ProcessInfo.processInfo.environment["SWITCHBACK_LISTEN"]?.split(separator: " ").map(String.init), q.count == 8, let road = app.route(q[0]) ?? RouteLibrary.find(q[0]), let chip = MTLCreateSystemDefaultDevice() else { return }
+        Task { app.prefs.sound = true; app.prefs.volume = 0; app.prefs.quality = "light"; app.profile.kit.bikeKind = BikeKind(rawValue: q[5]) ?? .aero; app.useSimulatedTrainer(); app.simulated?.lively = true
+            app.start(RidePlan(route: road, workout: Workout(name: "Ears", summary: "", category: .threshold, blocks: [.init([WorkoutStep(3600, .power(0.85), cadence: 88)])]), hour: Double(q[2]) ?? 10, cloud: 0.3, wet: Double(q[4]) ?? 0, season: Season(rawValue: q[3]) ?? .summer)); guard let r = app.ride else { say("no ride"); exit(1) }
+            r.prepare(chip); if let f = r.failure { say("no road: \(f)"); exit(1) }; r.rehearse(to: Double(q[1]) ?? 0, seconds: 0); r.roll(intro: false); let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: 640, height: 360, mipmapped: false); d.usage = [.renderTarget, .shaderRead, .shaderWrite]; d.storageMode = .private; guard let out = chip.makeTexture(descriptor: d) else { exit(1) }
+            let end = CACurrentMediaTime() + 2 + (Double(q[6]) ?? 10); var taped = false; while CACurrentMediaTime() < end { r.frame(out, nil, now: CACurrentMediaTime()); if !taped, CACurrentMediaTime() > end - (Double(q[6]) ?? 10) { taped = true; r.tapeSound(URL(fileURLWithPath: q[7])) }; if end - CACurrentMediaTime() < 5 { app.simulated?.cadence = 0; app.simulated?.effort = 0 }; try? await Task.sleep(for: .milliseconds(24)) }; r.tapeSound(nil); say("listened, drew \(r.drawn)"); exit(0) } }
     static func say(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
     let app: AppModel, s: FilmScript; private var stream: SCStream?; private let tape: Tape
     init(_ a: AppModel, _ s: FilmScript) { app = a; self.s = s; tape = Tape(URL(fileURLWithPath: s.out + ".mov")) }
 
     private func shoot() async {
-        Rehearsal.rate = 0.5; app.prefs.sound = false; app.prefs.quality = "high"; app.profile.name = "You"; app.profile.weightKg = 72; app.profile.ftp = s.ftp ?? 238; app.profile.maxHR = 189; app.profile.restHR = 49; if let k = s.kit { app.profile.kit = k }; app.prefs.view = s.view.flatMap(RideView.Style.init(rawValue:)) ?? .chase
+        Rehearsal.rate = 0.5; app.prefs.sound = ProcessInfo.processInfo.environment["SWITCHBACK_EARS"] != nil; app.prefs.volume = 0; app.prefs.quality = "high"; app.profile.name = "You"; app.profile.weightKg = 72; app.profile.ftp = s.ftp ?? 238; app.profile.maxHR = 189; app.profile.restHR = 49; if let k = s.kit { app.profile.kit = k }; app.prefs.view = s.view.flatMap(RideView.Style.init(rawValue:)) ?? .chase
         guard let w = NSApp.windows.first(where: { $0.contentView != nil && $0.frame.width > 300 }) else { Film.say("no window"); return NSApp.terminate(nil) }
         w.styleMask.insert(.borderless); w.styleMask.remove(.titled); w.setContentSize(.init(width: s.size[0], height: s.size[1])); w.center(); w.level = .floating; w.ignoresMouseEvents = true; w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()  // A covered window is hardly drawn, so nothing would be filmed.
         for c in s.cues ?? [] where c.at < 0 { cue(c) }  // Dressed before the camera runs.

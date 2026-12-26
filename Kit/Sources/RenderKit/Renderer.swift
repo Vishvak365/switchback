@@ -137,6 +137,12 @@ public final class Renderer {
     public var driven: [(s: Float, u: Float, v: Float, way: Float)] { cars?.cars.map { ($0.s, $0.u, $0.v, $0.way) } ?? [] }
     /// The other people in the park who do this now: run, jog, walk, stroll, sit or carriage.
     public func people(_ doing: String, time: Double, hour: Double, wet: Double = 0) -> [(who: Int, position: SIMD3<Float>, yaw: Float)] { crowd?.who(doing, time: time, hour: hour, wet: wet) ?? [] }
+    /// For the ears: the cars, and the map of trees and water around, made once for each stretch and never on the frame's own time.
+    var roadCars: Cars? { cars }
+    private let listening = NSLock(); private var soundMap: (land: Landscape, map: SoundMap?)?
+    func heard() -> (land: Landscape, map: SoundMap)? {
+        guard let l = land else { return nil }; listening.lock(); defer { listening.unlock() }; if let s = soundMap, s.land === l { return s.map.map { (l, $0) } }; soundMap = (l, nil)
+        DispatchQueue.global(qos: .utility).async { [weak self] in let m = SoundMap(l); guard let self else { return }; self.listening.lock(); if self.soundMap?.land === l { self.soundMap = (l, m) }; self.listening.unlock() }; return nil }
     /// Where a place stands, and roughly how big it is.
     public func site(_ id: String) -> (position: SIMD3<Double>, kind: Prop.Kind, yaw: Double)? { land?.props.first { $0.place?.id == id }.map { (SIMD3<Double>($0.position), $0.kind, Double($0.yaw)) } }
     public var waterLevel: Double { Double(land?.look.sea ?? land?.look.lake ?? -1e4) }

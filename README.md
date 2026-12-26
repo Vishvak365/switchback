@@ -6,13 +6,17 @@ No account, no subscription.
 
 [![Switchback trailer](docs/pictures/trailer.jpg)](trailer/Switchback-trailer-phone.mp4)
 
-**[Watch the trailer](trailer/Switchback-trailer-phone.mp4)** (74 seconds, sound on). It was all filmed in the app and its own engine.
-The watts and heart rate come from the built-in simulated rider.
+**[Watch the trailer](trailer/Switchback-trailer-phone.mp4)** (1:46, sound on). It was all filmed in the app and its own engine, and the sound under the music is the app's too.
+The riders, watts and heart rate are simulated.
 
 | | |
 | --- | --- |
 | ![TV view with watts and heart rate next to the rider](docs/pictures/tv.jpg) | ![Riding by heart rate](docs/pictures/heart.jpg) |
 | ![Finding a lighthouse](docs/pictures/lighthouse.jpg) | ![The garage](docs/pictures/garage.jpg) |
+
+**New: you hear where you are.** Stop pedalling and the freehub takes over, with one click for every tooth that passes: a disc wheel booms, a greased gravel hub purrs, an old steel hub ticks.
+Tyres sound different on smooth tarmac, patched farm roads, snow, wet roads and bridges. Around you are real field recordings: the birds, frogs, crickets, sheep and elk of each landscape, by season and hour.
+They stay in their place as you ride past. So do streams, the sea, church bells, passing cars, the riders next to you and the crowd at the start line.
 
 ![Central Park in autumn](screenshots/roads/central-park-autumn.jpg)
 
@@ -26,7 +30,7 @@ Bridge along 9W, through Piermont and Nyack to Nyack Beach, with 600 m of climbi
 
 ![Chattanooga Half on race morning](screenshots/roads/chattanooga-spring.jpg)
 
-**[Watch how the Chattanooga course was made](trailer/chattanooga-phone.mp4)** (65 seconds, sound on).
+**[Watch how the Chattanooga course was made](trailer/chattanooga-phone.mp4)** (74 seconds, sound on).
 
 **And a race course: Chattanooga Half.** The 91.5 km bike leg of the half-distance triathlon in May, arch to arch: along the river, out through St. Elmo, down the valley under
 Lookout Mountain, up Andrews Lane and home through Chickamauga. Every bend, hill and painted line is measured. In spring it is race morning, with crowds, cones, aid stations and

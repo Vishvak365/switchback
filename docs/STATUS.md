@@ -1,10 +1,10 @@
 # Status, 25 December 2026
 
-Version 0.1.3. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
+Version 0.1.4. The Mac app is complete enough to ride with. It has been ridden only with a simulated trainer.
 
 ## Checked
 
-- 139 package tests and 4 relay tests pass.
+- 159 package tests and 4 relay tests pass.
 - Leaving the Garage or a ride while the graphics chip is still drawing no longer stops the app (it did in 0.1). About 170 fast screen changes in a row ran without a fault, and memory settled each time.
 - A ride is written down every second. In the running app it came back after a hard kill, a full disk, a folder that refused the save and a second copy of the app. Rides shorter than a minute are not kept.
 - Damaged ride, settings, road and workout files: the app opens, rebuilds what it can and sets the rest aside in `Kept`.
@@ -36,7 +36,7 @@ Version 0.1.3. The Mac app is complete enough to ride with. It has been ridden o
 - Two homes through a deployed relay.
 - The 3D picture on any iPhone or iPad. The simulator can't draw it: it lacks indirect drawing. iPad layout wasn't looked at.
 - Older Macs. Only an M5 Pro was available.
-- The sound, by ear. Its levels were measured.
+- The sound, by ear. Its levels, click rates and pitch were measured, and the freehubs were compared with a recording of a real one.
 - Zwift Click message details, written from memory.
 
 ## Ideas left

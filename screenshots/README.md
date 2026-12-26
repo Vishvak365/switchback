@@ -67,4 +67,4 @@ The bike course of the half-distance triathlon in May, arch to arch: along the r
 | ![The garage](app/garage.jpg)<br>**The garage**<br>Five bikes, and kit for both riders. | ![After the ride](app/after.jpg)<br>**After the ride**<br>Your road as a relief model, with your power painted on it. |
 | ![Your rides](app/history.jpg)<br>**Your rides**<br>Every ride is written to your own disk, second by second. |  |
 
-Pictures taken from version 0.1.3 by `tools/pictures.py`. The riders and numbers are simulated.
+Pictures taken from version 0.1.4 by `tools/pictures.py`. The riders and numbers are simulated.

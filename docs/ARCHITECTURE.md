@@ -10,7 +10,8 @@ The app is a thin layer over a Swift package. Nothing in the package knows about
 | `ShareKit` | Strava, new versions of the app | RideCore |
 | `WorldKit` | Turns a road into ground, places and scenery | RideCore |
 | `RenderKit` | Metal renderer, rider and bike | RideCore, WorldKit |
-| `App/` | SwiftUI screens, sound, storage | all |
+| `SoundKit` | What a ride sounds like: bike, road, air, animals, people, cars | RideCore |
+| `App/` | SwiftUI screens, storage, playing the sound | all |
 
 ## Rules worth keeping
 
